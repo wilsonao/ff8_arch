@@ -48,6 +48,7 @@ class FakeCtx:
         self.doors_applied = None
         self.early_applied = None
         self.doors_mismatch_logged = set()
+        self.doors_retry = 0
         self.door_message_until = {}
         # vanilla words at every lock offset, as the game would load them
         self.reset_script()
@@ -136,10 +137,18 @@ class TestDoors(unittest.TestCase):
         ctx = FakeCtx()
         off = STORY_KEY_AREAS["Dollet"].lock[0][0]
         ctx.ff8.write_u16(ENTRANCE_SCRIPT + off, 0x1234)
+        from ..client import DOOR_MISMATCH_TICKS
+        # a word that reads wrong for a tick or two is the script still
+        # loading: retried, not reported (round 7)
+        with mock.patch("worlds.ff8.client.logger.warning") as warn:
+            for _ in range(DOOR_MISMATCH_TICKS - 1):
+                enforce_story_keys(ctx)
+            warn.assert_not_called()
+        self.assertEqual(ctx.word("Timber"), 0xFFFF)              # others shut at once
         with self.assertLogs("Client", level="WARNING") as logs:
             enforce_story_keys(ctx)
         self.assertEqual(ctx.word("Dollet"), 0x1234)
-        self.assertEqual(ctx.word("Timber"), 0xFFFF)              # others still shut
+        self.assertEqual(len(logs.output), 1)                     # one line, not one per door
         self.assertTrue(any("Dollet" in line for line in logs.output))
         # log-once: a second pass stays quiet
         ctx.doors_applied = None

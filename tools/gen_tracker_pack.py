@@ -107,7 +107,7 @@ PLACE_PITCH_Y = 62
 PLACE_PAD = 24
 PLACE_HEADER = 46
 
-PACK_VERSION = "0.16.0"
+PACK_VERSION = "0.17.0"
 
 # ---------------------------------------------------------------------------
 # Load ff8 tables without an Archipelago environment: stub BaseClasses, then
@@ -496,13 +496,19 @@ INSETS: dict[str, tuple[int, int, int, str]] = {
 
 # Non-geographic check sets (quest ladders, card lists, grind counters) get
 # their own "Quests & Extras" map so the world map stays readable. Same panel
-# geometry as INSETS; laid out as two columns.
-EXTRAS_PANELS: dict[str, tuple[int, int, int, str]] = {
-    "sidequests":   (14, 14, 12, "Sidequests"),
-    "stats":        (14, 232, 12, "Stat Ladders"),
-    "rare_cards":   (364, 14, 12, "Rare Cards"),
-    "triple_triad": (364, 154, 12, "Triple Triad"),
+# geometry as INSETS, in two columns: key -> (column, columns of pins, title),
+# stacked in this order. Positions follow from the node counts
+# (extras_specs): they used to be fixed pixels from when the pins were
+# smaller, and the panels ran into each other once Sidequests grew (the
+# board was unreadable in Universal Tracker and PopTracker alike, Discord
+# 2026-11).
+EXTRAS_PANELS: dict[str, tuple[int, int, str]] = {
+    "sidequests":   (0, 12, "Sidequests"),
+    "stats":        (0, 12, "Stat Ladders"),
+    "rare_cards":   (1, 12, "Rare Cards"),
+    "triple_triad": (1, 12, "Triple Triad"),
 }
+EXTRAS_MARGIN = 14      # around the board and between its panels
 
 # Every map node (draw-point place or AP location name) must appear here.
 NODE_ANCHOR: dict[str, str] = {
@@ -612,7 +618,7 @@ NODE_ANCHOR: dict[str, str] = {
     "Ultimecia Castle Courtyard": "ult_castle",
     "Ultimecia Castle Chapel": "ult_castle",
     "Ultimecia Castle Clock Tower": "ult_castle",
-    "Ultimecia Castle Master Room": "ult_castle",
+    "Ultimecia Castle Wilderness": "ult_castle",
     "Ultimecia Castle Wine Cellar": "ult_castle",
     "Ultimecia Castle Treasure Room": "ult_castle",
     "Ultimecia Castle Terrace": "ult_castle",
@@ -923,6 +929,24 @@ def inset_geometry(key: str, count: int) -> tuple[int, int, int, int, int]:
     return panel_geometry(INSETS[key], count)
 
 
+def extras_specs(by_anchor: dict[str, list]) -> dict[str, tuple[int, int, int, str]]:
+    """Extras panels as INSETS-style specs (x, y, cols, title), flowed down
+    their column so no two can overlap whatever their node counts are."""
+    specs: dict[str, tuple[int, int, int, str]] = {}
+    col_x = EXTRAS_MARGIN
+    for column in sorted({c for c, _n, _t in EXTRAS_PANELS.values()}):
+        y, widest = EXTRAS_MARGIN, 0
+        for key, (c, cols, title) in EXTRAS_PANELS.items():
+            if c != column:
+                continue
+            specs[key] = (col_x, y, cols, title)
+            _x, _y, w, h, _cols = panel_geometry(specs[key], len(by_anchor[key]))
+            y += h + EXTRAS_MARGIN
+            widest = max(widest, w)
+        col_x += widest + EXTRAS_MARGIN
+    return specs
+
+
 def panel_node_coords(spec, keys) -> dict:
     x, y, _w, _h, cols = panel_geometry(spec, len(keys))
     coords = {}
@@ -973,9 +997,10 @@ def layout_geo(nodes, order_by_region):
     by_anchor.pop(ABILITIES_ANCHOR, None)   # laid out by layout_abilities()
     coords: dict[tuple, tuple[int, int]] = dict(exact)
     extras: dict[tuple, tuple[int, int]] = {}
+    specs = extras_specs(by_anchor)
     for anchor, keys in by_anchor.items():
         if anchor in EXTRAS_PANELS:
-            extras.update(panel_node_coords(EXTRAS_PANELS[anchor], keys))
+            extras.update(panel_node_coords(specs[anchor], keys))
         elif anchor in INSETS:
             coords.update(panel_node_coords(INSETS[anchor], keys))
         else:
@@ -1029,17 +1054,18 @@ def layout_places(nodes) -> dict:
 
 def draw_extras(path: Path, by_anchor: dict[str, list]) -> tuple[int, int]:
     """Panel board for the Extras tab; returns the image size."""
-    boxes = {key: panel_geometry(EXTRAS_PANELS[key], len(by_anchor[key]))
+    specs = extras_specs(by_anchor)
+    boxes = {key: panel_geometry(specs[key], len(by_anchor[key]))
              for key in EXTRAS_PANELS}
-    width = max(x + w for x, _y, w, _h, _c in boxes.values()) + 14
-    height = max(y + h for _x, y, _w, h, _c in boxes.values()) + 14
+    width = max(x + w for x, _y, w, _h, _c in boxes.values()) + EXTRAS_MARGIN
+    height = max(y + h for _x, y, _w, h, _c in boxes.values()) + EXTRAS_MARGIN
     img = Image.new("RGB", (width, height), "#10141f")
     d = ImageDraw.Draw(img)
     title_font = _font(15)
     for key, (x, y, w, h, _cols) in boxes.items():
         d.rounded_rectangle([x, y, x + w, y + h], radius=8,
                             fill="#1c2333", outline="#3b4a6b", width=2)
-        d.text((x + PAD, y + 6), EXTRAS_PANELS[key][3], font=title_font, fill="#e8ecf5")
+        d.text((x + PAD, y + 6), specs[key][3], font=title_font, fill="#e8ecf5")
     img.save(path)
     return width, height
 
@@ -1348,13 +1374,16 @@ def emit_locations(nodes, order_by_region, geo_coords, board_coords,
         if region in HUBS:
             grant_beat, vehicle = HUBS[region]
             # the ship edge may start at a later beat (regions.HUB_SHIP_FROM)
-            ship_from = ff8_regions.HUB_SHIP_FROM.get(region)
-            from_idx = REGION_INDEX[ship_from] if ship_from else 0
+            # and never before the first beat a ship can be flown in
+            ship_from = ff8_regions.HUB_SHIP_FROM.get(region, ff8_regions.SHIP_EARLIEST_BEAT)
+            from_idx = REGION_INDEX[ship_from]
             access = [f"$hub_access|{REGION_INDEX[grant_beat]}|{VEHICLE_CODES[vehicle]}|{from_idx}"]
         elif region in EARLY_REGIONS:
             first_beat, vehicle = EARLY_REGIONS[region]
             gated = int(ff8_regions.early_area_gated(region.removeprefix(ff8_regions.EARLY_PREFIX)))
-            access = [f"$early_access|{REGION_INDEX[first_beat]}|{VEHICLE_CODES[vehicle]}|{gated}"]
+            ship_idx = REGION_INDEX[ff8_regions.SHIP_EARLIEST_BEAT]
+            access = [f"$early_access|{REGION_INDEX[first_beat]}|{VEHICLE_CODES[vehicle]}"
+                      f"|{gated}|{ship_idx}"]
         else:
             access = [f"$beat_access|{REGION_INDEX[region]}"]
         children = []
@@ -1788,7 +1817,8 @@ function tt_abolish_on()
 end
 
 function hub_access(grant_idx, vehicle_code, from_idx)
-    -- the ship opens the hub from beat from_idx on (0 = from the start)
+    -- the ship opens the hub from beat from_idx on (the Timber beat at the
+    -- earliest: the client holds the ship until then)
     if AP_OPTS.vehicle_unlocks and count(vehicle_code) >= 1
             and beat_access(tonumber(from_idx) or 0) then return true end
     return beat_access(grant_idx)
@@ -1798,8 +1828,9 @@ end
 -- the game gates on the story moment also needs story keys on, since only
 -- then does the client lower the gate. The area's key is a separate rule on
 -- each check (key_access).
-function early_access(first_idx, vehicle_code, gated)
+function early_access(first_idx, vehicle_code, gated, ship_idx)
     if AP_OPTS.vehicle_unlocks and count(vehicle_code) >= 1
+            and beat_access(tonumber(ship_idx) or 0)
             and (tonumber(gated) == 0 or AP_OPTS.story_keys ~= "off") then
         return true
     end

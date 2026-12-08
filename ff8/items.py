@@ -85,8 +85,16 @@ _FILLER_SPECS: list[tuple[str, int, ItemClassification, tuple, int]] = [
     ("X-Potion Pack",     210, _F, ("item", 5, 2), 3),
     ("Tent Pack",         211, _F, ("item", 33, 3), 3),
     ("Cottage",           212, _F, ("item", 35, 1), 2),
-    ("Energy Crystal",    213, _U, ("item", 68, 1), 1),
-    ("Dragon Fang",       214, _F, ("item", 126, 1), 2),
+    # Weapon-remodel parts in useful amounts (Lion Heart takes 4 Dragon Fangs
+    # and 12 Pulse Ammo = 2 Energy Crystals); single copies were not worth a
+    # check (Discord 2026-11).
+    ("Energy Crystal Pack", 213, _U, ("item", 68, 2), 1),
+    ("Dragon Fang Pack",  214, _F, ("item", 126, 4), 2),
+    # Doomtrain's summoning needs 6 each of these three next to the Solomon
+    # Ring; two packs of a kind cover it.
+    ("Remedy+ Pack",      215, _F, ("item", 17, 3), 1),
+    ("Steel Pipe Pack",   216, _F, ("item", 66, 3), 1),
+    ("Malboro Tentacle Pack", 217, _F, ("item", 136, 3), 1),
     # Magic stocks (spell id, count)
     ("Cura x10",          220, _F, ("magic", 22, 10), 4),
     ("Curaga x10",        221, _U, ("magic", 23, 10), 2),
@@ -170,7 +178,10 @@ STOCK_BASE_QTY = 30
 # What the whole party can hold: six permanent characters x 32 magic slots x
 # 100. magic_abundance is a percentage of this, spread over a full game.
 MAGIC_PARTY_CAPACITY = 6 * 32 * 100
-MAGIC_QTY_MIN, MAGIC_QTY_MAX = 5, 255     # one rolled copy, after jitter
+# One rolled copy, after jitter. The top is one full stack: at 255 a single
+# check filled a spell for two and a half characters, and whole parties were
+# maxed by mid-game (Discord 2026-11).
+MAGIC_QTY_MIN, MAGIC_QTY_MAX = 5, 100
 # Only the endgame tier is useful: the short edea world's one-window (filler
 # only) locations ran out of filler with tier 1 useful too.
 STOCK_TABLE = [
@@ -256,26 +267,28 @@ PROGRESSIVE_MAGIC_STAGES: dict[str, tuple[tuple[int, int], ...]] = {
 PROGRESSIVE_MAGIC_COUNTS: dict[str, int] = {
     name: len(stages) for name, stages in PROGRESSIVE_MAGIC_STAGES.items()
 }
-# Flat items the progressive chains replace (their filler weight drops to 0
-# while the option is on).
+# Fixed-size flat items the progressive chains replace (never pulled as
+# filler while the option is on). The families' rolled "<Spell> Stock" items
+# are NOT subsumed since 2026-12: see FILLER_WEIGHTS_PROGRESSIVE.
 PROGRESSIVE_SPELL_IDS = {sid for stages in PROGRESSIVE_MAGIC_STAGES.values()
                          for sid, _qty in stages}
 PROGRESSIVE_SUBSUMED = {
     "Cure x20", "Fira x15", "Blizzara x15", "Thundara x15",
     "Cura x10", "Curaga x10", "Firaga x10", "Blizzaga x10", "Thundaga x10",
     "Life x10", "Full-life x5",
-} | {d.name for d in STOCK_TABLE if d.grant[1] in PROGRESSIVE_SPELL_IDS}
+}
 PROGRESSIVE_TABLE = [
     ItemData(name, 260 + i, ItemClassification.useful, ("prog_magic", name))
     for i, name in enumerate(PROGRESSIVE_MAGIC_STAGES)
 ]
 ITEM_TABLE += PROGRESSIVE_TABLE
-# Same tier totals as checks_only, spread over the stocks the chains leave.
-FILLER_WEIGHTS_PROGRESSIVE: dict[str, float] = (
-    {n: (0 if n in PROGRESSIVE_SUBSUMED else w)
-     for n, w in FILLER_WEIGHTS_CHECKS_ONLY.items()}
-    | _stock_weights({s: v for s, v in STOCK_SPELLS.items()
-                      if v[0] not in PROGRESSIVE_SPELL_IDS}))
+# Under progressive magic the family spells' own stocks stay in the filler
+# roster (until 2026-12 they dropped out, and a family's whole supply was its
+# three chain copies: far too little Fire/Cure to junction, Discord 2026-11).
+# A family stock never jumps the chain: the client gives the highest stage
+# unlocked when it arrives (client.magic_grants). The fixed-size flat items in
+# PROGRESSIVE_SUBSUMED carry no checks_only weight to begin with.
+FILLER_WEIGHTS_PROGRESSIVE: dict[str, float] = dict(FILLER_WEIGHTS_CHECKS_ONLY)
 STARTER_MAGIC_PROGRESSIVE = ["Progressive Fire", "Progressive Blizzard",
                              "Progressive Thunder", "Progressive Cure",
                              "Sleep x10"]

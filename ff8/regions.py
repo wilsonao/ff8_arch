@@ -58,7 +58,15 @@ HUBS: dict[str, tuple[str, str]] = {
     "Ragnarok Flight": ("Sorceress Memorial", RAGNAROK_ITEM),  # archipelagos, Grandidi
     "Ragnarok Islands": ("Sorceress Memorial", RAGNAROK_ITEM),  # Islands Closest to Heaven/Hell
 }
-# Hubs whose ship edge starts at a story beat instead of the Menu: the Islands
+# The beat an item-granted ship can first be flown from. The client holds the
+# Ragnarok back until the party leaves the Garden for the Timber mission
+# (client RAGNAROK_EARLIEST_MOMENT): before that the story keeps the world
+# map on rails, and a ship taken right after the Dollet exam left an
+# invisible avatar and a Garden gate that would not open (Discord 2026-11).
+# Every ship edge starts here at the earliest, never at the Menu.
+SHIP_EARLIEST_BEAT = "Timber"
+
+# Hubs whose ship edge starts at a LATER story beat: the Islands
 # Closest to Heaven and Hell hold level-100 monsters. With vehicle_unlocks the
 # ship alone put their 61 draw points in Disc-1 logic and a Deling City key
 # landed on the Island Closest to Hell (2026-09-25). The ship may take a

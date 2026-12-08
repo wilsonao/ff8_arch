@@ -114,17 +114,20 @@ class TestAPMultiplier(unittest.TestCase):
         apply_ap_multiplier(ctx)            # our own write is not an award
         self.assertEqual(self._ap(ctx, 2, 5), 22)
 
-    def test_caps_at_byte_and_skips_a_gf_that_learned(self):
+    def test_caps_at_the_cost_and_skips_a_gf_with_nothing_to_learn(self):
+        from ..abilities import GF_ABILITY_AP, GF_LEARN_LISTS
+        cost = GF_ABILITY_AP[GF_LEARN_LISTS[0][1]]
         ctx = Ctx(ap_multiplier=4)
-        ctx.ff8.write_gf_ap(0, 1, 250)
+        ctx.ff8.write_gf_ap(0, 1, cost - 6)
         ctx.ff8.write_gf_ap(1, 0, 10)
         apply_ap_multiplier(ctx)
-        ctx.ff8.write_gf_ap(0, 1, 254)                     # +4, would overflow
+        ctx.ff8.write_gf_ap(0, 1, cost - 2)                # +4, x4 would overshoot
         ctx.ff8.write_gf_ap(1, 0, 20)                      # +10 but...
         addr = memory.gf_abilities_addr(1)
-        ctx.ff8.write_u8(addr, ctx.ff8.read_u8(addr) | 0x40)   # ...this GF learned something
-        apply_ap_multiplier(ctx)
-        self.assertEqual(self._ap(ctx, 0, 1), 255)
+        ctx.ff8.write_u8(addr, ctx.ff8.read_u8(addr) | 0x40)   # ...this GF finished one
+        with self.assertLogs("Client", level="INFO"):          # and learns nothing now
+            apply_ap_multiplier(ctx)
+        self.assertEqual(self._ap(ctx, 0, 1), cost)        # never past the cost
         self.assertEqual(self._ap(ctx, 1, 0), 20)
 
     def test_multiplier_one_is_a_no_op(self):

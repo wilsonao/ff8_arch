@@ -118,18 +118,30 @@ ENC_CASTLE_BOSSES = {
     "Krysta": 372, "Tri-Point": 377, "Catoblepas": 410, "Trauma": 431,
     "Gargantua": 436, "Red Giant": 441, "Tiamat": 483, "Sphinxaur": 363,
 }
-# Ragnarok Propagators (all eight are mandatory story kills; the reference
-# labels the red pair 85/86 apart from the purple/green/yellow 814-819 block)
+# Ragnarok Propagators (all eight are mandatory story kills). The reference
+# lists eight encounter ids (85/86 red, 814-819 purple/green/yellow), but the
+# ship's field scripts only ever start SIX of them: both red fights are 85 and
+# both green fights are 815 (86 and 818 are never used), so two of the eight
+# checks could never fire (Discord 2026-11). The pairs that share an id are
+# told apart by the screen the fight starts on (PROPAGATOR_FIELDS, field ids
+# from the BATTLE calls in rgroad2/rgroad3 and rghang2/rgroad1).
 ENC_PROPAGATORS = {
-    "Red Propagator (Cargo Bay)": 85,
-    "Red Propagator (Cargo Bay Door)": 86,
-    "Purple Propagator": 814,
-    "Green Propagator": 815,
-    "Yellow Propagator": 816,
-    "Purple Propagator (Cargo)": 817,
-    "Green Propagator (Cargo)": 818,
-    "Yellow Propagator (Cargo)": 819,
+    "Red Propagator (Cargo Bay)": 85,           # rgroad2
+    "Red Propagator (Cargo Bay Door)": 85,      # rgroad3
+    "Purple Propagator": 814,                   # rghang1
+    "Green Propagator": 815,                    # rghang2
+    "Yellow Propagator": 816,                   # rgguest2
+    "Purple Propagator (Cargo)": 817,           # rgexit1
+    "Green Propagator (Cargo)": 815,            # rgroad1
+    "Yellow Propagator (Cargo)": 819,           # rgair1
 }
+PROPAGATOR_FIELDS = {
+    "Red Propagator (Cargo Bay)": 842,
+    "Red Propagator (Cargo Bay Door)": 844,
+    "Green Propagator": 838,
+    "Green Propagator (Cargo)": 840,
+}
+ENC_ADEL = 796              # Adel (Lunatic Pandora, ebadele3)
 ENC_IFRIT = 94
 ENC_ELVORET = 29            # Biggs -> Wedge -> Elvoret (Dollet tower; Siren draw)
 ENC_BROTHERS = 190          # Brothers (Tomb sarcophagus)
@@ -214,7 +226,13 @@ LOCATION_TABLE: list[LocationData] = [
                  (("boss", ENC_FUJIN_RAIJIN_BALAMB), ("story", 760))),
     LocationData("Battle of the Gardens", 109, "Garden War", (("story", 901),)),
     LocationData("Esthar: Lunar Base Launch", 110, "Esthar", (("story", 2502),)),
-    LocationData("Lunatic Pandora: Adel Defeated", 111, "Lunatic Pandora", (("story", 3860),)),
+    # Adel: story 3860 is reached BEFORE the fight (no field script writes it;
+    # the last scripted values are 3850/3855 around the Seifer fight, and the
+    # check went out early for a player still walking to Adel, Discord
+    # 2026-11). The kill is the signal; 4005 (first value after the fight,
+    # written on the time-compression hill) is the offline catch-up.
+    LocationData("Lunatic Pandora: Adel Defeated", 111, "Lunatic Pandora",
+                 (("boss", ENC_ADEL), ("story", 4005))),
     LocationData("Ultimecia's Castle Entered", 112, "Ultimecia's Castle", (("story", 4020),)),
     # Beat-end checks for the two beats that had none (sync pacing, 2026-09-11):
     # 750 = Garden repaired and mobile (the moment the mobile Garden replaces
@@ -298,8 +316,12 @@ LOCATION_TABLE += [
     LocationData("Jumbo Cactuar Defeated", 269, "Sorceress Memorial",
                  (("boss", ENC_JUMBO_CACTUAR),), group="boss_extra"),
 ] + [
+    # story 3150 (the Ragnarok has landed, which takes all eight kills) is the
+    # catch-up for saves already past the ship.
     LocationData(f"Ragnarok: {name}", 620 + i, "Lunar Base",
-                 (("boss", enc),), group="boss_extra")
+                 ((("boss_at", (enc, (PROPAGATOR_FIELDS[name],)))
+                   if name in PROPAGATOR_FIELDS else ("boss", enc)),
+                  ("story", 3150)), group="boss_extra")
     for i, (name, enc) in enumerate(ENC_PROPAGATORS.items())
 ]
 
@@ -661,11 +683,21 @@ LOCATION_TABLE += [
 # multiworld granting "GF Phoenix"/"GF Gilgamesh" doesn't self-fire them.
 # Phoenix needs a Phoenix Pinion drop (luck-gated) and Gilgamesh needs Odin
 # before the Disc 3 Seifer fight -> both excluded from progression fill.
+#
+# The bit cannot rise for a player who already holds the multiworld's GF, and
+# the check was lost for good (Discord 2026-11: "Phoenix Summoned" after
+# receiving GF Phoenix). Each has a second signal that does not read the bit:
+# a Phoenix Pinion (item 31) spent in a battle, and the Disc 3 Seifer fight
+# won by a party whose Odin check is in (the vanilla Odin behind that check
+# is taken back by the client, so his bit cannot be the test).
+PHOENIX_PINION_ITEM = 31
 LOCATION_TABLE += [
     LocationData("Phoenix Summoned", 575, "Sorceress Memorial",
-                 (("dream_flag", 0x04),), missable=True, group="sidequest"),
+                 (("dream_flag", 0x04), ("item_used_in_battle", PHOENIX_PINION_ITEM)),
+                 missable=True, group="sidequest"),
     LocationData("Gilgamesh Arrives", 576, "Lunatic Pandora",
-                 (("dream_flag", 0x08),), missable=True, group="sidequest"),
+                 (("dream_flag", 0x08), ("boss_after", (ENC_SEIFER_LP, 250))),
+                 missable=True, group="sidequest"),
 ]
 
 # Queen of Cards chain: FIELD.tt_cardqueen_quest (var 300, +0x18FEAE4) is the
@@ -756,7 +788,10 @@ _WEAPON_CHECKS: list[tuple[str, int, int, str, str]] = [
     ("Irvine", 11, 14, "Exeter", "Galbadia"),
     ("Quistis", 15, 18, "Save the Queen", "Timber"),
     ("Rinoa", 19, 23, "Shooting Star", "Galbadia"),
-    ("Selphie", 24, 27, "Strange Vision", "Timber"),
+    # Selphie's first remodel (Morning Star) takes 2 Steel Orbs + 2 Sharp
+    # Spikes: a long farm at Timber, so it sat in logic far too early
+    # (Discord 2026-11). In logic from Fisherman's Horizon on.
+    ("Selphie", 24, 27, "Strange Vision", "Fisherman's Horizon"),
 ]
 
 LOCATION_TABLE += [
@@ -1162,7 +1197,11 @@ DRAW_POINT_TABLE: list[tuple[int, str, str, str, bool]] = [
     (89,  "Ultima",    "Deep Sea Deposit",                "Sorceress Memorial",          False),
     (90,  "Meltdown",  "Lunar Base Pod",                  "Lunar Base",          True),
     (91,  "Meteor",    "Lunar Base Residential Zone",     "Lunar Base",          True),
-    # 92-99 = ??? / Wilderness (unknown slots, skipped)
+    # 92-98 = ??? / Wilderness (unknown slots, skipped)
+    # 99 = the Triple point on the beach below the castle (ffseed1, place name
+    # "Wilderness"); the screen links to the chain bridge and the portal
+    # screen, so it can be revisited all Disc 4 (added 2026-12, Discord).
+    (99,  "Triple",    "Ultimecia Castle Wilderness",     "Ultimecia's Castle",          False),
     (100, "Flare",     "Ultimecia Castle",                "Ultimecia's Castle",          False),
     (101, "Curaga",    "Ultimecia Castle Storage Room",   "Ultimecia's Castle",          False),
     (102, "Cura",      "Ultimecia Castle Passageway",     "Ultimecia's Castle",          False),
@@ -1170,7 +1209,9 @@ DRAW_POINT_TABLE: list[tuple[int, str, str, str, bool]] = [
     (105, "Slow",      "Ultimecia Castle Courtyard",      "Ultimecia's Castle",          False),
     (106, "Dispel",    "Ultimecia Castle Chapel",         "Ultimecia's Castle",          False),
     (107, "Stop",      "Ultimecia Castle Clock Tower",    "Ultimecia's Castle",          False),
-    (108, "Life",      "Ultimecia Castle Master Room",    "Ultimecia's Castle",          False),
+    # 108 = Life, "Master Room": REMOVED 2026-12. Its only screen (feroad2)
+    # is entered from the final boss room alone, so the point cannot be
+    # reached in play and a progression item placed there was lost for good.
     # 109 = Flare / ??? (skipped)
     (110, "Aura",      "Ultimecia Castle Wine Cellar",    "Ultimecia's Castle",          False),
     (111, "Holy",      "Ultimecia Castle Treasure Room",  "Ultimecia's Castle",          False),
@@ -1379,6 +1420,17 @@ LOCATION_DATA_BY_NAME: dict[str, LocationData] = {d.name: d for d in LOCATION_TA
 location_name_to_id: dict[str, int] = {d.name: BASE_ID + d.id_offset for d in LOCATION_TABLE}
 assert len(LOCATION_DATA_BY_NAME) == len(LOCATION_TABLE), "duplicate location name"
 assert len({d.id_offset for d in LOCATION_TABLE}) == len(LOCATION_TABLE), "duplicate offset"
+
+# Locations taken out of the table that seeds generated before then still
+# carry. They are not generated any more; a client newer than the seed sends
+# them on its own once the story is where logic placed the check, so nothing
+# put there is lost (Discord 2026-11: a Quistis's Junctions sat on the
+# Master Room draw point, which the game never lets the party reach).
+RETIRED_LOCATIONS: tuple[LocationData, ...] = (
+    LocationData("Draw Point: Ultimecia Castle Master Room (Life)", 408,
+                 "Ultimecia's Castle", (("story", 4020),), group="draw"),
+)
+assert not {d.id_offset for d in RETIRED_LOCATIONS} & {d.id_offset for d in LOCATION_TABLE}
 
 DRAW_POINT_NAMES = {d.name for d in DRAW_POINT_LOCATIONS}
 WORLD_DRAW_POINT_NAMES = {d.name for d in WORLD_DRAW_POINT_LOCATIONS}

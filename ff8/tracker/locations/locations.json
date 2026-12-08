@@ -80,8 +80,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 414,
-            "y": 240
+            "x": 750,
+            "y": 366
           },
           {
             "map": "board",
@@ -103,8 +103,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 466,
-            "y": 240
+            "x": 802,
+            "y": 366
           },
           {
             "map": "board",
@@ -126,7 +126,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 414,
+            "x": 750,
             "y": 100
           },
           {
@@ -1232,7 +1232,7 @@
           {
             "map": "extras",
             "x": 64,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -1445,8 +1445,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 518,
-            "y": 240
+            "x": 854,
+            "y": 366
           },
           {
             "map": "board",
@@ -1468,8 +1468,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 570,
-            "y": 240
+            "x": 906,
+            "y": 366
           },
           {
             "map": "board",
@@ -1491,7 +1491,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 466,
+            "x": 802,
             "y": 100
           },
           {
@@ -1835,34 +1835,6 @@
         ]
       },
       {
-        "name": "Weapon Remodel: Selphie",
-        "map_locations": [
-          {
-            "map": "extras",
-            "x": 480,
-            "y": 100
-          },
-          {
-            "map": "board",
-            "x": 101,
-            "y": 503
-          },
-          {
-            "map": "place_balamb",
-            "x": 292,
-            "y": 343
-          }
-        ],
-        "sections": [
-          {
-            "name": "Weapon Remodel: Selphie",
-            "visibility_rules": [
-              "opt_sq"
-            ]
-          }
-        ]
-      },
-      {
         "name": "Magazine: Pet Pals Vol.1",
         "map_locations": [
           {
@@ -1872,7 +1844,7 @@
           },
           {
             "map": "board",
-            "x": 131,
+            "x": 101,
             "y": 503
           },
           {
@@ -1908,7 +1880,7 @@
           },
           {
             "map": "board",
-            "x": 161,
+            "x": 131,
             "y": 503
           },
           {
@@ -1944,7 +1916,7 @@
           },
           {
             "map": "board",
-            "x": 191,
+            "x": 161,
             "y": 503
           },
           {
@@ -1977,7 +1949,7 @@
           },
           {
             "map": "board",
-            "x": 221,
+            "x": 191,
             "y": 503
           },
           {
@@ -2013,7 +1985,7 @@
           },
           {
             "map": "board",
-            "x": 251,
+            "x": 221,
             "y": 503
           },
           {
@@ -2049,7 +2021,7 @@
           },
           {
             "map": "board",
-            "x": 281,
+            "x": 251,
             "y": 503
           },
           {
@@ -2081,12 +2053,12 @@
           {
             "map": "extras",
             "x": 116,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
-            "x": 41,
-            "y": 533
+            "x": 281,
+            "y": 503
           }
         ],
         "sections": [
@@ -2107,11 +2079,11 @@
           {
             "map": "extras",
             "x": 168,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
-            "x": 71,
+            "x": 41,
             "y": 533
           }
         ],
@@ -2365,7 +2337,7 @@
           },
           {
             "map": "board",
-            "x": 101,
+            "x": 71,
             "y": 533
           },
           {
@@ -2401,7 +2373,7 @@
           },
           {
             "map": "board",
-            "x": 131,
+            "x": 101,
             "y": 533
           },
           {
@@ -2437,7 +2409,7 @@
           },
           {
             "map": "board",
-            "x": 161,
+            "x": 131,
             "y": 533
           },
           {
@@ -2473,7 +2445,7 @@
           },
           {
             "map": "board",
-            "x": 191,
+            "x": 161,
             "y": 533
           },
           {
@@ -2509,7 +2481,7 @@
           },
           {
             "map": "board",
-            "x": 221,
+            "x": 191,
             "y": 533
           },
           {
@@ -2545,7 +2517,7 @@
           },
           {
             "map": "board",
-            "x": 251,
+            "x": 221,
             "y": 533
           },
           {
@@ -2581,7 +2553,7 @@
           },
           {
             "map": "board",
-            "x": 281,
+            "x": 251,
             "y": 533
           },
           {
@@ -2617,8 +2589,8 @@
           },
           {
             "map": "board",
-            "x": 41,
-            "y": 563
+            "x": 281,
+            "y": 533
           },
           {
             "map": "area_galbadia",
@@ -2648,7 +2620,7 @@
           },
           {
             "map": "board",
-            "x": 71,
+            "x": 41,
             "y": 563
           },
           {
@@ -2679,7 +2651,7 @@
           },
           {
             "map": "board",
-            "x": 101,
+            "x": 71,
             "y": 563
           },
           {
@@ -2710,7 +2682,7 @@
           },
           {
             "map": "board",
-            "x": 131,
+            "x": 101,
             "y": 563
           },
           {
@@ -2746,7 +2718,7 @@
           },
           {
             "map": "board",
-            "x": 161,
+            "x": 131,
             "y": 563
           },
           {
@@ -2777,7 +2749,7 @@
           },
           {
             "map": "board",
-            "x": 191,
+            "x": 161,
             "y": 563
           },
           {
@@ -2808,7 +2780,7 @@
           },
           {
             "map": "board",
-            "x": 221,
+            "x": 191,
             "y": 563
           },
           {
@@ -2844,7 +2816,7 @@
           },
           {
             "map": "board",
-            "x": 251,
+            "x": 221,
             "y": 563
           },
           {
@@ -2880,7 +2852,7 @@
           },
           {
             "map": "board",
-            "x": 281,
+            "x": 251,
             "y": 563
           },
           {
@@ -2974,8 +2946,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 622,
-            "y": 240
+            "x": 958,
+            "y": 366
           },
           {
             "map": "board",
@@ -2997,8 +2969,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 674,
-            "y": 240
+            "x": 1010,
+            "y": 366
           },
           {
             "map": "board",
@@ -3020,8 +2992,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 726,
-            "y": 240
+            "x": 1062,
+            "y": 366
           },
           {
             "map": "board",
@@ -3043,7 +3015,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 518,
+            "x": 854,
             "y": 100
           },
           {
@@ -3074,7 +3046,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 532,
+            "x": 480,
             "y": 100
           },
           {
@@ -3133,7 +3105,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 584,
+            "x": 532,
             "y": 100
           },
           {
@@ -3156,7 +3128,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 636,
+            "x": 584,
             "y": 100
           },
           {
@@ -3184,8 +3156,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 64,
-            "y": 152
+            "x": 636,
+            "y": 100
           },
           {
             "map": "board",
@@ -3249,7 +3221,7 @@
           {
             "map": "extras",
             "x": 220,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -3275,7 +3247,7 @@
           {
             "map": "extras",
             "x": 272,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -3301,7 +3273,7 @@
           {
             "map": "extras",
             "x": 324,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -3324,7 +3296,7 @@
           {
             "map": "extras",
             "x": 376,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -4367,8 +4339,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 778,
-            "y": 240
+            "x": 1114,
+            "y": 366
           },
           {
             "map": "board",
@@ -4390,7 +4362,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 116,
+            "x": 64,
             "y": 152
           },
           {
@@ -4413,7 +4385,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 168,
+            "x": 116,
             "y": 152
           },
           {
@@ -4503,7 +4475,7 @@
           {
             "map": "extras",
             "x": 428,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -4526,7 +4498,7 @@
           {
             "map": "extras",
             "x": 480,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -4694,7 +4666,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 220,
+            "x": 168,
             "y": 152
           },
           {
@@ -4717,7 +4689,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 272,
+            "x": 220,
             "y": 152
           },
           {
@@ -4740,7 +4712,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 324,
+            "x": 272,
             "y": 152
           },
           {
@@ -4764,7 +4736,7 @@
           {
             "map": "extras",
             "x": 532,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -4972,7 +4944,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 570,
+            "x": 906,
             "y": 100
           },
           {
@@ -5000,7 +4972,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 376,
+            "x": 324,
             "y": 152
           },
           {
@@ -5024,7 +4996,7 @@
           {
             "map": "extras",
             "x": 584,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
@@ -5225,8 +5197,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 830,
-            "y": 240
+            "x": 1166,
+            "y": 366
           },
           {
             "map": "board",
@@ -5248,8 +5220,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 882,
-            "y": 240
+            "x": 1218,
+            "y": 366
           },
           {
             "map": "board",
@@ -5271,8 +5243,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 934,
-            "y": 240
+            "x": 1270,
+            "y": 366
           },
           {
             "map": "board",
@@ -5294,7 +5266,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 622,
+            "x": 958,
             "y": 100
           },
           {
@@ -5322,7 +5294,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 674,
+            "x": 1010,
             "y": 100
           },
           {
@@ -5350,7 +5322,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 428,
+            "x": 376,
             "y": 152
           },
           {
@@ -5373,7 +5345,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 480,
+            "x": 428,
             "y": 152
           },
           {
@@ -5396,7 +5368,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 532,
+            "x": 480,
             "y": 152
           },
           {
@@ -5419,7 +5391,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 584,
+            "x": 532,
             "y": 152
           },
           {
@@ -5442,7 +5414,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 636,
+            "x": 584,
             "y": 152
           },
           {
@@ -5531,8 +5503,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 64,
-            "y": 204
+            "x": 636,
+            "y": 152
           },
           {
             "map": "board",
@@ -5550,6 +5522,34 @@
         ]
       },
       {
+        "name": "Weapon Remodel: Selphie",
+        "map_locations": [
+          {
+            "map": "extras",
+            "x": 64,
+            "y": 204
+          },
+          {
+            "map": "board",
+            "x": 499,
+            "y": 409
+          },
+          {
+            "map": "place_balamb",
+            "x": 292,
+            "y": 343
+          }
+        ],
+        "sections": [
+          {
+            "name": "Weapon Remodel: Selphie",
+            "visibility_rules": [
+              "opt_sq"
+            ]
+          }
+        ]
+      },
+      {
         "name": "Magazine: Weapons Monthly June",
         "map_locations": [
           {
@@ -5559,7 +5559,7 @@
           },
           {
             "map": "board",
-            "x": 499,
+            "x": 529,
             "y": 409
           },
           {
@@ -5592,7 +5592,7 @@
           },
           {
             "map": "board",
-            "x": 529,
+            "x": 559,
             "y": 409
           },
           {
@@ -5621,11 +5621,11 @@
           {
             "map": "extras",
             "x": 636,
-            "y": 318
+            "y": 522
           },
           {
             "map": "board",
-            "x": 559,
+            "x": 589,
             "y": 409
           }
         ],
@@ -5647,12 +5647,12 @@
           {
             "map": "extras",
             "x": 64,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
-            "x": 589,
-            "y": 409
+            "x": 349,
+            "y": 439
           }
         ],
         "sections": [
@@ -5673,11 +5673,11 @@
           {
             "map": "extras",
             "x": 116,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
-            "x": 349,
+            "x": 379,
             "y": 439
           }
         ],
@@ -5699,11 +5699,11 @@
           {
             "map": "extras",
             "x": 168,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
-            "x": 379,
+            "x": 409,
             "y": 439
           }
         ],
@@ -5894,7 +5894,7 @@
           },
           {
             "map": "board",
-            "x": 409,
+            "x": 439,
             "y": 439
           },
           {
@@ -5930,7 +5930,7 @@
           },
           {
             "map": "board",
-            "x": 439,
+            "x": 469,
             "y": 439
           },
           {
@@ -5966,7 +5966,7 @@
           },
           {
             "map": "board",
-            "x": 469,
+            "x": 499,
             "y": 439
           },
           {
@@ -6002,7 +6002,7 @@
           },
           {
             "map": "board",
-            "x": 499,
+            "x": 529,
             "y": 439
           },
           {
@@ -6038,7 +6038,7 @@
           },
           {
             "map": "board",
-            "x": 529,
+            "x": 559,
             "y": 439
           },
           {
@@ -6193,8 +6193,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 986,
-            "y": 240
+            "x": 1322,
+            "y": 366
           },
           {
             "map": "board",
@@ -6221,8 +6221,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 414,
-            "y": 292
+            "x": 750,
+            "y": 418
           },
           {
             "map": "board",
@@ -6249,8 +6249,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 466,
-            "y": 292
+            "x": 802,
+            "y": 418
           },
           {
             "map": "board",
@@ -6277,8 +6277,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 518,
-            "y": 292
+            "x": 854,
+            "y": 418
           },
           {
             "map": "board",
@@ -6341,7 +6341,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 726,
+            "x": 1062,
             "y": 100
           },
           {
@@ -6369,7 +6369,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 778,
+            "x": 1114,
             "y": 100
           },
           {
@@ -6400,7 +6400,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 830,
+            "x": 1166,
             "y": 100
           },
           {
@@ -6431,7 +6431,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 882,
+            "x": 1218,
             "y": 100
           },
           {
@@ -6650,7 +6650,7 @@
           {
             "map": "extras",
             "x": 220,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -6930,8 +6930,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 570,
-            "y": 292
+            "x": 906,
+            "y": 418
           },
           {
             "map": "board",
@@ -6958,8 +6958,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 622,
-            "y": 292
+            "x": 958,
+            "y": 418
           },
           {
             "map": "board",
@@ -6986,8 +6986,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 674,
-            "y": 292
+            "x": 1010,
+            "y": 418
           },
           {
             "map": "board",
@@ -7014,8 +7014,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 726,
-            "y": 292
+            "x": 1062,
+            "y": 418
           },
           {
             "map": "board",
@@ -7111,8 +7111,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 778,
-            "y": 292
+            "x": 1114,
+            "y": 418
           },
           {
             "map": "board",
@@ -7134,7 +7134,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 934,
+            "x": 1270,
             "y": 100
           },
           {
@@ -7162,7 +7162,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 986,
+            "x": 1322,
             "y": 100
           },
           {
@@ -7190,7 +7190,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 414,
+            "x": 750,
             "y": 152
           },
           {
@@ -7218,7 +7218,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 466,
+            "x": 802,
             "y": 152
           },
           {
@@ -7249,7 +7249,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 518,
+            "x": 854,
             "y": 152
           },
           {
@@ -7280,7 +7280,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 570,
+            "x": 906,
             "y": 152
           },
           {
@@ -7543,7 +7543,7 @@
           {
             "map": "extras",
             "x": 272,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -7566,7 +7566,7 @@
           {
             "map": "extras",
             "x": 324,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -7592,7 +7592,7 @@
           {
             "map": "extras",
             "x": 376,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -7618,7 +7618,7 @@
           {
             "map": "extras",
             "x": 428,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -7871,8 +7871,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 830,
-            "y": 292
+            "x": 1166,
+            "y": 418
           },
           {
             "map": "board",
@@ -7899,7 +7899,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 622,
+            "x": 958,
             "y": 152
           },
           {
@@ -7930,7 +7930,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 674,
+            "x": 1010,
             "y": 152
           },
           {
@@ -7998,7 +7998,7 @@
           {
             "map": "extras",
             "x": 480,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -8021,7 +8021,7 @@
           {
             "map": "extras",
             "x": 532,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -8147,8 +8147,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 882,
-            "y": 292
+            "x": 1218,
+            "y": 418
           },
           {
             "map": "board",
@@ -8170,8 +8170,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 934,
-            "y": 292
+            "x": 1270,
+            "y": 418
           },
           {
             "map": "board",
@@ -8198,8 +8198,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 986,
-            "y": 292
+            "x": 1322,
+            "y": 418
           },
           {
             "map": "board",
@@ -8257,8 +8257,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 414,
-            "y": 344
+            "x": 750,
+            "y": 470
           },
           {
             "map": "board",
@@ -8280,7 +8280,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 726,
+            "x": 1062,
             "y": 152
           },
           {
@@ -8308,7 +8308,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 778,
+            "x": 1114,
             "y": 152
           },
           {
@@ -8336,7 +8336,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 830,
+            "x": 1166,
             "y": 152
           },
           {
@@ -8367,7 +8367,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 882,
+            "x": 1218,
             "y": 152
           },
           {
@@ -8842,7 +8842,7 @@
           {
             "map": "extras",
             "x": 584,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -8868,7 +8868,7 @@
           {
             "map": "extras",
             "x": 636,
-            "y": 370
+            "y": 574
           },
           {
             "map": "board",
@@ -8894,7 +8894,7 @@
           {
             "map": "extras",
             "x": 64,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -8920,7 +8920,7 @@
           {
             "map": "extras",
             "x": 116,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -8946,7 +8946,7 @@
           {
             "map": "extras",
             "x": 168,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -8972,7 +8972,7 @@
           {
             "map": "extras",
             "x": 220,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -8995,7 +8995,7 @@
           {
             "map": "extras",
             "x": 272,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -9021,7 +9021,7 @@
           {
             "map": "extras",
             "x": 324,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -9746,8 +9746,8 @@
           },
           {
             "map": "place_ragnarok",
-            "x": 1522,
-            "y": 778
+            "x": 930,
+            "y": 729
           }
         ],
         "sections": [
@@ -9845,8 +9845,8 @@
           },
           {
             "map": "place_ragnarok",
-            "x": 930,
-            "y": 729
+            "x": 1522,
+            "y": 778
           }
         ],
         "sections": [
@@ -9896,7 +9896,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 934,
+            "x": 1270,
             "y": 152
           },
           {
@@ -9924,7 +9924,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 986,
+            "x": 1322,
             "y": 152
           },
           {
@@ -10479,8 +10479,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 466,
-            "y": 344
+            "x": 802,
+            "y": 470
           },
           {
             "map": "board",
@@ -10502,8 +10502,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 518,
-            "y": 344
+            "x": 854,
+            "y": 470
           },
           {
             "map": "board",
@@ -10530,8 +10530,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 570,
-            "y": 344
+            "x": 906,
+            "y": 470
           },
           {
             "map": "board",
@@ -10553,8 +10553,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 622,
-            "y": 344
+            "x": 958,
+            "y": 470
           },
           {
             "map": "board",
@@ -10576,7 +10576,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 414,
+            "x": 750,
             "y": 204
           },
           {
@@ -10607,7 +10607,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 466,
+            "x": 802,
             "y": 204
           },
           {
@@ -10635,7 +10635,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 518,
+            "x": 854,
             "y": 204
           },
           {
@@ -10666,7 +10666,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 570,
+            "x": 906,
             "y": 204
           },
           {
@@ -10694,7 +10694,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 622,
+            "x": 958,
             "y": 204
           },
           {
@@ -11210,7 +11210,7 @@
           {
             "map": "extras",
             "x": 376,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -11233,7 +11233,7 @@
           {
             "map": "extras",
             "x": 428,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -11259,7 +11259,7 @@
           {
             "map": "extras",
             "x": 480,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -11285,7 +11285,7 @@
           {
             "map": "extras",
             "x": 532,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -11308,7 +11308,7 @@
           {
             "map": "extras",
             "x": 584,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -11331,7 +11331,7 @@
           {
             "map": "extras",
             "x": 636,
-            "y": 422
+            "y": 626
           },
           {
             "map": "board",
@@ -12032,8 +12032,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 674,
-            "y": 344
+            "x": 1010,
+            "y": 470
           },
           {
             "map": "board",
@@ -12055,8 +12055,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 726,
-            "y": 344
+            "x": 1062,
+            "y": 470
           },
           {
             "map": "board",
@@ -12078,7 +12078,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 674,
+            "x": 1010,
             "y": 204
           },
           {
@@ -12214,7 +12214,7 @@
           {
             "map": "extras",
             "x": 64,
-            "y": 474
+            "y": 678
           },
           {
             "map": "board",
@@ -12237,7 +12237,7 @@
           {
             "map": "extras",
             "x": 116,
-            "y": 474
+            "y": 678
           },
           {
             "map": "board",
@@ -12260,7 +12260,7 @@
           {
             "map": "extras",
             "x": 168,
-            "y": 474
+            "y": 678
           },
           {
             "map": "board",
@@ -13126,8 +13126,8 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 778,
-            "y": 344
+            "x": 1114,
+            "y": 470
           },
           {
             "map": "board",
@@ -13178,7 +13178,7 @@
         ]
       },
       {
-        "name": "Ultimecia Castle (Flare)",
+        "name": "Ultimecia Castle Wilderness (Triple)",
         "map_locations": [
           {
             "map": "world",
@@ -13193,6 +13193,42 @@
           {
             "map": "area_castle",
             "x": 320,
+            "y": 200
+          },
+          {
+            "map": "place_ult_castle",
+            "x": 885,
+            "y": 1749
+          }
+        ],
+        "sections": [
+          {
+            "name": "Ultimecia Castle Wilderness (Triple)",
+            "visibility_rules": [
+              "opt_draw_points"
+            ],
+            "access_rules": [
+              "gf,$lock_access|command_locks|lock_draw_command"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Ultimecia Castle (Flare)",
+        "map_locations": [
+          {
+            "map": "world",
+            "x": 3662,
+            "y": 2710
+          },
+          {
+            "map": "board",
+            "x": 1055,
+            "y": 127
+          },
+          {
+            "map": "area_castle",
+            "x": 372,
             "y": 200
           },
           {
@@ -13218,18 +13254,18 @@
         "map_locations": [
           {
             "map": "world",
-            "x": 3662,
-            "y": 2710
+            "x": 3350,
+            "y": 2762
           },
           {
             "map": "board",
-            "x": 1055,
+            "x": 1085,
             "y": 127
           },
           {
             "map": "area_castle",
-            "x": 372,
-            "y": 200
+            "x": 60,
+            "y": 252
           },
           {
             "map": "place_ult_castle",
@@ -13254,17 +13290,17 @@
         "map_locations": [
           {
             "map": "world",
-            "x": 3350,
+            "x": 3402,
             "y": 2762
           },
           {
             "map": "board",
-            "x": 1085,
+            "x": 1115,
             "y": 127
           },
           {
             "map": "area_castle",
-            "x": 60,
+            "x": 112,
             "y": 252
           },
           {
@@ -13290,17 +13326,17 @@
         "map_locations": [
           {
             "map": "world",
-            "x": 3402,
+            "x": 3454,
             "y": 2762
           },
           {
             "map": "board",
-            "x": 1115,
+            "x": 1145,
             "y": 127
           },
           {
             "map": "area_castle",
-            "x": 112,
+            "x": 164,
             "y": 252
           },
           {
@@ -13326,17 +13362,17 @@
         "map_locations": [
           {
             "map": "world",
-            "x": 3454,
+            "x": 3506,
             "y": 2762
           },
           {
             "map": "board",
-            "x": 1145,
+            "x": 1175,
             "y": 127
           },
           {
             "map": "area_castle",
-            "x": 164,
+            "x": 216,
             "y": 252
           },
           {
@@ -13362,42 +13398,6 @@
         "map_locations": [
           {
             "map": "world",
-            "x": 3506,
-            "y": 2762
-          },
-          {
-            "map": "board",
-            "x": 1175,
-            "y": 127
-          },
-          {
-            "map": "area_castle",
-            "x": 216,
-            "y": 252
-          },
-          {
-            "map": "place_ult_castle",
-            "x": 505,
-            "y": 560
-          }
-        ],
-        "sections": [
-          {
-            "name": "Ultimecia Castle Clock Tower (Stop)",
-            "visibility_rules": [
-              "opt_draw_points"
-            ],
-            "access_rules": [
-              "gf,$lock_access|command_locks|lock_draw_command"
-            ]
-          }
-        ]
-      },
-      {
-        "name": "Ultimecia Castle Master Room (Life)",
-        "map_locations": [
-          {
-            "map": "world",
             "x": 3558,
             "y": 2762
           },
@@ -13413,13 +13413,13 @@
           },
           {
             "map": "place_ult_castle",
-            "x": 2166,
-            "y": 630
+            "x": 505,
+            "y": 560
           }
         ],
         "sections": [
           {
-            "name": "Ultimecia Castle Master Room (Life)",
+            "name": "Ultimecia Castle Clock Tower (Stop)",
             "visibility_rules": [
               "opt_draw_points"
             ],
@@ -13686,7 +13686,7 @@
   {
     "name": "Garden Travel",
     "access_rules": [
-      "$hub_access|10|vehicle_ragnarok|0"
+      "$hub_access|10|vehicle_ragnarok|4"
     ],
     "children": [
       {
@@ -14133,7 +14133,7 @@
   {
     "name": "Esthar Continent",
     "access_rules": [
-      "$hub_access|13|vehicle_ragnarok|0"
+      "$hub_access|13|vehicle_ragnarok|4"
     ],
     "children": [
       {
@@ -14517,7 +14517,7 @@
   {
     "name": "Ragnarok Flight",
     "access_rules": [
-      "$hub_access|15|vehicle_ragnarok|0"
+      "$hub_access|15|vehicle_ragnarok|4"
     ],
     "children": [
       {
@@ -16604,7 +16604,7 @@
   {
     "name": "Early: Tomb of the Unknown King",
     "access_rules": [
-      "$early_access|5|vehicle_ragnarok|0"
+      "$early_access|5|vehicle_ragnarok|0|4"
     ],
     "children": [
       {
@@ -16645,7 +16645,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 726,
+            "x": 1062,
             "y": 204
           },
           {
@@ -16676,7 +16676,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 778,
+            "x": 1114,
             "y": 204
           },
           {
@@ -16815,7 +16815,7 @@
   {
     "name": "Early: Winhill",
     "access_rules": [
-      "$early_access|10|vehicle_ragnarok|1"
+      "$early_access|10|vehicle_ragnarok|1|4"
     ],
     "children": [
       {
@@ -16967,7 +16967,7 @@
   {
     "name": "Early: Shumi Village",
     "access_rules": [
-      "$early_access|10|vehicle_ragnarok|1"
+      "$early_access|10|vehicle_ragnarok|1|4"
     ],
     "children": [
       {
@@ -17119,7 +17119,7 @@
   {
     "name": "Early: Centra Ruins",
     "access_rules": [
-      "$early_access|10|vehicle_ragnarok|0"
+      "$early_access|10|vehicle_ragnarok|0|4"
     ],
     "children": [
       {
@@ -17164,7 +17164,7 @@
           {
             "map": "extras",
             "x": 220,
-            "y": 474
+            "y": 678
           },
           {
             "map": "board",
@@ -17297,7 +17297,7 @@
   {
     "name": "Early: Chocobo Forests",
     "access_rules": [
-      "$early_access|10|vehicle_ragnarok|0"
+      "$early_access|10|vehicle_ragnarok|0|4"
     ],
     "children": [
       {
@@ -17305,7 +17305,7 @@
         "map_locations": [
           {
             "map": "extras",
-            "x": 830,
+            "x": 1166,
             "y": 204
           },
           {

@@ -31,11 +31,13 @@ from .locations import (LOCATION_DATA_BY_NAME, LOCATIONS_BY_GROUP, RANDOM_ABOLIT
                         FF8Location, location_name_groups, location_name_to_id)
 from .options import FF8Options, OPTION_GROUPS, OPTION_PRESETS
 from .regions import (EARLY_ENTRY_AREAS, EDEA_GOAL_LAST_BEAT, HUBS, HUB_SHIP_FROM, RAGNAROK_ITEM,
-                      REGION_CHAIN, STORY_KEY_AREAS, STORY_KEY_BEATS, STORY_KEY_PREFIX,
+                      REGION_CHAIN, SHIP_EARLIEST_BEAT, STORY_KEY_AREAS, STORY_KEY_BEATS,
+                      STORY_KEY_PREFIX,
                       STORY_KEY_PRECOLLECTED, VEHICLE_BEATS, key_areas_of_location,
                       early_area_gated, early_region_name, gate_requirements,
                       logic_region, story_key_name, story_pass_windows)
 from . import memory
+from .version import WORLD_VERSION
 from .warp import WARP_BY_KEY
 
 
@@ -273,8 +275,9 @@ class FF8World(World):
             regions[prev].connect(regions[nxt],
                                   rule=self._beat_rule(prev, needed, vehicle, keys))
 
-        # Hubs: from the vanilla grant beat (free), and from the Menu with the
-        # vehicle item when vehicles are in the pool. Under vehicle_gates the
+        # Hubs: from the vanilla grant beat (free), and with the vehicle item
+        # from the first beat a ship can be flown in (SHIP_EARLIEST_BEAT, or
+        # the hub's own later beat) when vehicles are in the pool. Under vehicle_gates the
         # grant beat already requires the item, so both edges agree.
         for hub in hubs:
             grant_beat, vehicle = HUBS[hub]
@@ -282,22 +285,25 @@ class FF8World(World):
             if self.options.vehicle_unlocks:
                 # HUB_SHIP_FROM: the ship edge may start at a later beat (the
                 # islands need a Disc 3 party, not just the ship).
-                origin = regions.get(HUB_SHIP_FROM.get(hub, ""), menu)
+                origin = regions[HUB_SHIP_FROM.get(hub, SHIP_EARLIEST_BEAT)]
                 origin.connect(regions[hub], rule=lambda state, v=vehicle:
                                state.has(v, self.player))
 
         # Early-entry areas: from the door's first-opening beat (vanilla), and
-        # from the Menu with the ship. A door the entrance script gates on the
+        # from SHIP_EARLIEST_BEAT with the ship. A door the entrance script gates on the
         # story moment needs story keys on as well (the client lowers the gate
         # only when it holds the door table); each check's own key rule
         # (set_rules) then asks for the key.
         key_areas = set(self.story_key_areas())
+        ship_from = chain.index(SHIP_EARLIEST_BEAT)
         for area in early_areas:
             region = regions[early_region_name(area)]
-            regions[STORY_KEY_AREAS[area].first_beat].connect(region)
-            if self.options.vehicle_unlocks and (not early_area_gated(area) or area in key_areas):
-                menu.connect(region, rule=lambda state:
-                             state.has(RAGNAROK_ITEM, self.player))
+            first_beat = STORY_KEY_AREAS[area].first_beat
+            regions[first_beat].connect(region)
+            if (self.options.vehicle_unlocks and chain.index(first_beat) > ship_from
+                    and (not early_area_gated(area) or area in key_areas)):
+                regions[SHIP_EARLIEST_BEAT].connect(
+                    region, rule=lambda state: state.has(RAGNAROK_ITEM, self.player))
 
         self.multiworld.completion_condition[self.player] = \
             lambda state: state.has("Victory", self.player)
@@ -672,4 +678,8 @@ class FF8World(World):
                    "early": STORY_KEY_AREAS[area].early}
             for area in self.story_key_areas()}
         data["magic_quantities"] = self.magic_quantities()
+        # Which apworld made the seed: the client says so when its own version
+        # differs (a player on an old client with a new seed, or the reverse,
+        # is the first thing to rule out in a bug report).
+        data["world_version"] = WORLD_VERSION
         return data

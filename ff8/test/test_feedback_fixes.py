@@ -133,6 +133,8 @@ class DrawCtx:
         self.ff8 = FakeProc()
         self.draw_point_defs = None
         self.magic_pending = set()
+        self.sweeps_off = False       # these tests run the unpatched-exe path
+        self.sweep_clean = False
         self.magic_prev_totals = None
         self.draw_states_prev = None
         self.magic_prev_dream = None
@@ -144,6 +146,8 @@ class DrawCtx:
         self.party_alive_seen = False
         self.battle_wiped = False
         self.won_encounters = set()
+        self.won_fights = set()
+        self.battle_field = -1
         self.last_battle_outcome = ""
 
     def save_sidecar(self):

@@ -31,6 +31,8 @@ class FakeCtx:
         self.battle_active = False
         self.last_encounter = 0
         self.won_encounters = set()
+        self.won_fights = set()
+        self.battle_field = -1
         self.party_alive_seen = False
         self.battle_wiped = False
         self.results_seen = False

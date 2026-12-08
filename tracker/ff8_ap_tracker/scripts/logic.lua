@@ -110,7 +110,8 @@ function tt_abolish_on()
 end
 
 function hub_access(grant_idx, vehicle_code, from_idx)
-    -- the ship opens the hub from beat from_idx on (0 = from the start)
+    -- the ship opens the hub from beat from_idx on (the Timber beat at the
+    -- earliest: the client holds the ship until then)
     if AP_OPTS.vehicle_unlocks and count(vehicle_code) >= 1
             and beat_access(tonumber(from_idx) or 0) then return true end
     return beat_access(grant_idx)
@@ -120,8 +121,9 @@ end
 -- the game gates on the story moment also needs story keys on, since only
 -- then does the client lower the gate. The area's key is a separate rule on
 -- each check (key_access).
-function early_access(first_idx, vehicle_code, gated)
+function early_access(first_idx, vehicle_code, gated, ship_idx)
     if AP_OPTS.vehicle_unlocks and count(vehicle_code) >= 1
+            and beat_access(tonumber(ship_idx) or 0)
             and (tonumber(gated) == 0 or AP_OPTS.story_keys ~= "off") then
         return true
     end

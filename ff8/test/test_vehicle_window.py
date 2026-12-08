@@ -107,7 +107,7 @@ class FakeCtx:
         self._moment_grace_until = 0.0
 
     # world-state setters used by the tests
-    def set_state(self, module=2, in_menu=0, avatar=0, moment=30, via_worldmap=True):
+    def set_state(self, module=2, in_menu=0, avatar=0, moment=300, via_worldmap=True):
         self.ff8.write_u8(IN_MENU, in_menu)
         self.ff8.write_u32(WM_AVATAR_TYPE, avatar)
         self.ff8.write_u16(GAME_MOMENT, moment)
@@ -161,17 +161,17 @@ class TestMomentWindow(unittest.TestCase):
         # THE key safety property: standing on the world map with no recent
         # battle must NOT fake the moment (that was the continuous-fake crash).
         ctx = FakeCtx()
-        ctx.set_state(module=2, moment=30)
+        ctx.set_state(module=2, moment=300)
         update_moment_window(ctx)
         self.assertFalse(ctx.moment_faked)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
 
     def test_fakes_in_battle_then_grace_on_world_map(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)       # a battle
+        ctx.set_state(module=3, moment=300)       # a battle
         update_moment_window(ctx)
         self.assertTrue(ctx.moment_faked)
-        self.assertEqual(ctx.true_moment, 30)
+        self.assertEqual(ctx.true_moment, 300)
         self.assertEqual(ctx.ff8.game_moment(), FAKE)
         # return to the world map within the grace window -> still faked so the
         # rebuild spawns the vehicle
@@ -183,13 +183,13 @@ class TestMomentWindow(unittest.TestCase):
 
     def test_restores_after_grace_expires(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         ctx.ff8.write_u16(MODULE_DISPATCH, 2)    # back on the world map
         self.clock.advance(MOMENT_GRACE_SECONDS + 0.5)   # grace has elapsed
         update_moment_window(ctx)
         self.assertFalse(ctx.moment_faked)
-        self.assertEqual(ctx.ff8.game_moment(), 30)      # true moment restored
+        self.assertEqual(ctx.ff8.game_moment(), 300)      # true moment restored
 
     def test_world_map_door_copy_is_healed_after_the_grace(self):
         # The map copies the (faked) moment into its own door-gate word at
@@ -197,7 +197,7 @@ class TestMomentWindow(unittest.TestCase):
         # Timber, Edea's House, FH... all opened on Disc 1.
         from ..memory import WM_MOMENT_COPY
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         ctx.ff8.write_u16(MODULE_DISPATCH, 2)
         self.clock.advance(1.0)
@@ -208,13 +208,13 @@ class TestMomentWindow(unittest.TestCase):
         self.assertEqual(ctx.ff8.read_u16(WM_MOMENT_COPY), FAKE)
         self.clock.advance(MOMENT_GRACE_SECONDS)
         update_moment_window(ctx)
-        self.assertEqual(ctx.ff8.read_u16(WM_MOMENT_COPY), 30)
+        self.assertEqual(ctx.ff8.read_u16(WM_MOMENT_COPY), 300)
 
     def test_door_copy_left_alone_unless_it_holds_our_fake(self):
         from ..memory import WM_MOMENT_COPY
         for copy in (0, 25, 205):          # vanilla stale values are the game's own
             ctx = FakeCtx(owned=())
-            ctx.set_state(module=2, moment=30)
+            ctx.set_state(module=2, moment=300)
             ctx.ff8.write_u16(WM_MOMENT_COPY, copy)
             update_moment_window(ctx)
             self.assertEqual(ctx.ff8.read_u16(WM_MOMENT_COPY), copy)
@@ -230,24 +230,24 @@ class TestMomentWindow(unittest.TestCase):
 
     def test_restores_when_menu_opens_during_grace(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         ctx.ff8.write_u16(MODULE_DISPATCH, 2)
         ctx.ff8.write_u8(IN_MENU, 1)             # save menu, still inside grace
         update_moment_window(ctx)
         self.assertFalse(ctx.moment_faked)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
 
     def test_restores_and_ends_grace_in_field(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         ctx.ff8.write_u16(MODULE_DISPATCH, 1)    # a field: scripts read the moment
         update_moment_window(ctx)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
         update_moment_window(ctx)                # and stays true for the field's whole life
         self.assertFalse(ctx.moment_faked)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
 
     def test_field_exit_opens_grace(self):
         # leaving a field for the world map rebuilds the map: the grace must
@@ -255,35 +255,35 @@ class TestMomentWindow(unittest.TestCase):
         ctx = FakeCtx()
         clock = FakeClock()
         with mock.patch("worlds.ff8.client.time.monotonic", clock.monotonic):
-            ctx.set_state(module=1, moment=30)          # in a field
+            ctx.set_state(module=1, moment=300)          # in a field
             update_moment_window(ctx)
-            self.assertEqual(ctx.ff8.game_moment(), 30)
-            ctx.set_state(module=2, moment=30)          # back on the world map
+            self.assertEqual(ctx.ff8.game_moment(), 300)
+            ctx.set_state(module=2, moment=300)          # back on the world map
             update_moment_window(ctx)
             self.assertEqual(ctx.ff8.game_moment(), FAKE)
             clock.advance(MOMENT_GRACE_SECONDS + 0.1)
             update_moment_window(ctx)
-            self.assertEqual(ctx.ff8.game_moment(), 30)
+            self.assertEqual(ctx.ff8.game_moment(), 300)
             update_moment_window(ctx)                   # staying put: no re-fake
-            self.assertEqual(ctx.ff8.game_moment(), 30)
+            self.assertEqual(ctx.ff8.game_moment(), 300)
 
     def test_no_fake_while_riding(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30, avatar=0x32)  # already aboard
+        ctx.set_state(module=3, moment=300, avatar=0x32)  # already aboard
         update_moment_window(ctx)
         self.assertFalse(ctx.moment_faked)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
 
     def test_no_fake_when_option_off(self):
         ctx = FakeCtx(vehicle_unlocks=False)
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         self.assertFalse(ctx.moment_faked)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
 
     def test_no_fake_when_not_owned(self):
         ctx = FakeCtx(owned=())
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         self.assertFalse(ctx.moment_faked)
 
@@ -296,32 +296,32 @@ class TestMomentWindow(unittest.TestCase):
 
     def test_adopts_external_moment_change(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         self.assertTrue(ctx.moment_faked)
         # the game itself advances the story moment (not our fake value)
-        ctx.ff8.write_u16(GAME_MOMENT, 45)
+        ctx.ff8.write_u16(GAME_MOMENT, 345)
         update_moment_window(ctx)
-        # 45 is the new truth; still < threshold and in battle, so re-fake off it
-        self.assertEqual(ctx.true_moment, 45)
+        # 345 is the new truth; still < threshold and in battle, so re-fake off it
+        self.assertEqual(ctx.true_moment, 345)
         self.assertEqual(ctx.ff8.game_moment(), FAKE)
 
     def test_readers_see_true_moment_while_faked(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
-        self.assertEqual(moment_true(ctx), 30)
-        self.assertEqual(snapshot_true(ctx).game_moment(), 30)   # not the fake
-        self.assertNotEqual(ctx.ff8.game_moment(), 30)           # memory is faked
+        self.assertEqual(moment_true(ctx), 300)
+        self.assertEqual(snapshot_true(ctx).game_moment(), 300)   # not the fake
+        self.assertNotEqual(ctx.ff8.game_moment(), 300)           # memory is faked
 
     def test_restore_true_moment_is_idempotent(self):
         ctx = FakeCtx()
-        ctx.set_state(module=3, moment=30)
+        ctx.set_state(module=3, moment=300)
         update_moment_window(ctx)
         restore_true_moment(ctx)
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
         restore_true_moment(ctx)                 # second call: no-op, no crash
-        self.assertEqual(ctx.ff8.game_moment(), 30)
+        self.assertEqual(ctx.ff8.game_moment(), 300)
 
 
 class TestSeeding(unittest.TestCase):
@@ -329,7 +329,7 @@ class TestSeeding(unittest.TestCase):
         ctx = FakeCtx()
         # on the world map: seeding sets the flag but must NOT park (the live
         # vehicle object would clobber the write and the reload reads stale)
-        ctx.set_state(module=2, moment=30)
+        ctx.set_state(module=2, moment=300)
         ctx.ff8.write_bytes(WM_CHAR_POS, struct.pack("<iihh", 100, 200, -400, 0))
         seed_vehicles(ctx)
         self.assertTrue(ctx.ff8.read_u8(WM_VEHICLE_FLAGS) & WM_FLAG_RAGNAROK)
@@ -410,7 +410,7 @@ class TestWithhold(unittest.TestCase):
         ctx.set_state(module=2, moment=RAG_THRESHOLD + 10)       # live object owns the block
         withhold_vehicles(ctx)
         self.assertEqual(self._rag_xy(ctx), (100, 200))
-        ctx.set_state(module=1, moment=30)                       # story has not handed it over
+        ctx.set_state(module=1, moment=300)                       # story has not handed it over
         withhold_vehicles(ctx)
         self.assertEqual(self._rag_xy(ctx), (100, 200))
 

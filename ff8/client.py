@@ -21,7 +21,8 @@ from CommonClient import (ClientCommandProcessor, CommonContext, get_base_parser
 from NetUtils import ClientStatus
 from Utils import user_path
 
-from .abilities import (COMMAND_ABILITY_IDS, GF_ABILITY_NAMES,
+from .abilities import (COMMAND_ABILITY_IDS, GF_ABILITY_AP, GF_ABILITY_NAMES,
+                        GF_ABILITY_PREREQ, GF_LEARN_LISTS,
                         GF_SIGNATURE_ABILITIES, JUNCTION_LOCK_GROUPS,
                         ability_mask)
 from .areas import AREA_BY_LOCATION
@@ -31,10 +32,11 @@ from .fields import DRAW_POINT_FIELDS
 from .pickups import PICKUP_LINES
 from .items import (BASE_ID, ITEM_TABLE, GF_ORDER, MAGICAL_LAMP_GAME_ID,
                     PROGRESSIVE_MAGIC_STAGES, SOLOMON_RING_GAME_ID)
-from .locations import DRAW_POINT_TABLE, ENC_OMEGA, LOCATION_TABLE
+from .locations import DRAW_POINT_TABLE, ENC_OMEGA, LOCATION_TABLE, RETIRED_LOCATIONS
 from .regions import BEAT_START_MOMENT, EARLY_ENTRY_AREAS, STORY_KEY_AREAS
 from . import memory
 from . import text as ingame_text
+from .version import WORLD_VERSION, minor as version_minor
 from .memory import FF8Interface
 from .warp import (WARP_BY_KEY, WARP_CRYSTAL_ITEM_ID, WARP_CRYSTAL_ITEM_NAME,
                    WARP_CRYSTAL_STOCK, WARP_DESTINATIONS)
@@ -95,8 +97,17 @@ VEHICLE_FAKE_MARGIN = 17        # fake to threshold+margin so it clears cleanly
 #   ragnarok: 2544-3150 the space sequence (no world map; the story spawns the
 #             ship itself at 3150); 3790-4005 the Lunatic Pandora attack
 #             through the Disc 4 opening.
+# The first range is not a flight but the opening of the game: until the
+# party walks out of the Garden as SeeDs for the Timber mission (moment 205,
+# the state the early ship was live-tested in, 2026-09-09) the story keeps
+# the world map on rails: the Fire Cavern trip, the Dollet exam, the walk
+# back for the results. A ship boarded right after the exam left the avatar
+# invisible and the Garden gate answering "You can't go out in these
+# conditions" (Discord 2026-11). The world's logic starts every ship edge
+# at the Timber beat to match (regions.SHIP_EARLIEST_BEAT).
+RAGNAROK_EARLIEST_MOMENT = 205
 VEHICLE_BLACKOUTS: dict[str, tuple[tuple[int, int], ...]] = {
-    "ragnarok": ((2544, 3150), (3790, 4005)),
+    "ragnarok": ((0, RAGNAROK_EARLIEST_MOMENT), (2544, 3150), (3790, 4005)),
 }
 
 
@@ -110,6 +121,14 @@ SPELL_NAMES = {d.grant[1]: d.name.rsplit(" x", 1)[0]
                for d in ITEM_TABLE if d.grant[0] == "magic"}
 SPELL_NAMES.update({d.grant[1]: d.name.removesuffix(" Stock")
                     for d in ITEM_TABLE if d.grant[0] == "stock"})
+
+# Progressive families: stage spell id -> (family item name, stage index),
+# and the family items' AP ids.
+PROGRESSIVE_STAGE_OF = {sid: (name, i)
+                        for name, stages in PROGRESSIVE_MAGIC_STAGES.items()
+                        for i, (sid, _qty) in enumerate(stages)}
+PROGRESSIVE_ITEM_IDS = {d.name: BASE_ID + d.id_offset
+                        for d in ITEM_TABLE if d.grant[0] == "prog_magic"}
 
 # game item id -> the location its use/consumption feeds. Once that check is
 # sent, the item was spent on purpose and must not be re-asserted.
@@ -162,7 +181,9 @@ def unlock_summary(ctx: "FF8Context", moment: int) -> list[str]:
             state = ("owned" if key in owned
                      else "withheld" if vehicle_gates_active(ctx) and moment >= threshold
                      else "not owned")
-            if vehicle_blacked_out(key, moment):
+            if key == "ragnarok" and moment < RAGNAROK_EARLIEST_MOMENT:
+                state += ", held until the Timber mission"
+            elif vehicle_blacked_out(key, moment):
                 state += ", story blackout"
             parts.append(f"{name}: {state}, "
                          f"{'boardable' if flags & flag else 'absent'}")
@@ -458,6 +479,16 @@ class FF8CommandProcessor(ClientCommandProcessor):
         except Exception:
             self.output("Reads are failing (game closed?).")
             return
+        if not (ctx.sweeps_off and ctx.sweep_clean):
+            # Spells the multiworld handed over are not "drawn" yet, whatever
+            # the game's battle sweep wrote since the last safe tick: judge
+            # the list the way the watcher will (it listed First Draw and
+            # Magic Collection checks that could not send, Discord 2026-11).
+            buf = bytearray(snap.buf)
+            for spell in ctx.magic_pending:
+                pos = memory.MAGIC_DRAWN + (spell - 1) // 8 - memory.SAVEMAP_BASE
+                buf[pos] &= ~(1 << ((spell - 1) % 8)) & 0xFF
+            snap.buf = bytes(buf)
         satisfied, pending_state, pending_edge = [], 0, 0
         for loc in LOCATION_TABLE:
             loc_id = BASE_ID + loc.id_offset
@@ -620,6 +651,7 @@ class FF8Context(CommonContext):
         self.doors_applied: set[str] | None = None
         self.early_applied: set[str] | None = None
         self.doors_mismatch_logged: set[str] = set()
+        self.doors_retry = 0            # ticks in a row a door word read wrong
         self.door_message_until: dict[str, float] = {}
         # (offset, vanilla, locked) words of every door that should be shut,
         # for the door_guard thread; () = guard idle
@@ -633,7 +665,12 @@ class FF8Context(CommonContext):
         # so a restart can't wave it through as offline catch-up.
         self.story_prev_moment: int | None = None
         self.load_clock: tuple[int, float] | None = None   # (play time, monotonic): track_save_load
-        self.load_suspect: tuple[int, float] | None = None  # the clock before a jump seen in a menu
+        self.load_suspect: tuple[int, float] | None = None  # the clock before a suspected load
+        # save signature (_save_signature) that goes with load_clock, the one
+        # from before the suspicion, and non-menu ticks seen since it began
+        self.load_sig: tuple[int, int, int, int] | None = None
+        self.load_suspect_sig: tuple[int, int, int, int] | None = None
+        self.load_settle = 0
         self.story_hold: tuple[int, int] | None = None
         self.story_hold_accept = False
         self._sidecar_loaded = False
@@ -667,6 +704,10 @@ class FF8Context(CommonContext):
         # until a draw point or a stock rise shows a real draw. The previous
         # safe tick's stock, draw-point states and dream flag are the baseline.
         self.magic_pending: set[int] = set()
+        # the game's battle sweeps are patched out (apply_code_patches), and
+        # the bits they left behind have been cleared once since the attach
+        self.sweeps_off = False
+        self.sweep_clean = False
         self.magic_prev_totals: dict[int, int] | None = None
         self.draw_states_prev: list[int] | None = None
         self.magic_prev_dream: bool | None = None
@@ -680,6 +721,9 @@ class FF8Context(CommonContext):
         # maintain_lamp_window)
         self.lamp_window = False
         self.lamp_window_logged = False
+        # GF Cactuar set aside on Cactuar Island (maintain_cactuar_window)
+        self.cactuar_window = False
+        self.cactuar_window_logged = False
         self.key_items_dropped: set[int] = set()    # drop_spent_key_item log-once
         # Seed name the server reports in RoomInfo, captured ourselves: core's
         # CommonContext.server_seed_name only exists in AP 0.6.8+, and this
@@ -727,6 +771,11 @@ class FF8Context(CommonContext):
         self.battle_active = False
         self.last_encounter = 0
         self.won_encounters: set[int] = set()
+        # (encounter, field id the fight started on): tells apart fights that
+        # reuse one encounter id on different screens (Ragnarok Propagators)
+        self.battle_field = -1
+        self.won_fights: set[tuple[int, int]] = set()
+        self.battle_since_safe = False  # a battle ran since the last check pass
         self.party_alive_seen = False   # guards against stale HP at battle start
         self.battle_wiped = False       # all occupied ally slots at 0 HP = loss
         self.results_seen = False       # victory/results flag pulsed this battle
@@ -747,6 +796,8 @@ class FF8Context(CommonContext):
         # each item-check location holds in this multiworld (ff8/text.py).
         self.kernel_text: ingame_text.KernelText | None = None
         self.draw_point_defs: bytes | None = None   # the exe's table, read at attach
+        self.draw_patches_on: bool | None = None    # memory.DRAW_POINT_PATCHES state
+                                                    # (None = this process unseen)
         self.text_scouted = False       # LocationScouts sent this connection
         self.text_logged: str | None = None
         # Ultimecia endgame state machine (autosplitter logic)
@@ -851,6 +902,19 @@ class FF8Context(CommonContext):
         if cmd == "Connected":
             self.ff8_session_identity = (self.ff8_server_seed_name, self.auth)
             self.slot_data = args.get("slot_data", {})
+            seed_version = str(self.slot_data.get("world_version") or "")
+            if seed_version and WORLD_VERSION:
+                logger.info(f"Seed generated with FF8 apworld v{seed_version}; "
+                            f"this client is v{WORLD_VERSION}.")
+                if version_minor(seed_version) != version_minor(WORLD_VERSION):
+                    logger.warning(
+                        "The versions differ: checks or items added or changed "
+                        "between them may not line up. Use the apworld version "
+                        "the seed was generated with (the host can tell you), "
+                        "and mention both numbers in a bug report.")
+            elif WORLD_VERSION:
+                logger.info(f"This client is FF8 apworld v{WORLD_VERSION}; the seed "
+                            "was generated before v0.11.0 (it carries no version).")
             if repair_story_key_table(story_key_table(self)):
                 logger.info("Story keys: this seed was generated with the Lunar Gate "
                             "and Sorceress Memorial doors crossed; each now opens "
@@ -870,6 +934,7 @@ class FF8Context(CommonContext):
             # connected to: a client reused for a new seed must not carry an
             # old battle win or "we wrote this GF" note across.
             self.won_encounters = set()
+            self.won_fights = set()
             self.ap_set_gf_flags = set()
             self.ap_set_dream_bits = 0
             self.prev_gf_flags = None    # re-baseline against this seed's items
@@ -1529,14 +1594,21 @@ def world_segment(x: int, y: int) -> int:
     return row * 32 + col
 
 
-def apply_doors(ctx: FF8Context, shut: set[str], early: set[str] = frozenset()) -> None:
+DOOR_MISMATCH_TICKS = 6     # ~3 s of wrong words before a door is reported
+
+
+def apply_doors(ctx: FF8Context, shut: set[str], early: set[str] = frozenset()) -> set[str]:
     """Write every door's lock words to their locked (shut) or vanilla (open)
     value, and its story-moment gate words to their lowered (early entry) or
-    vanilla value. A word that holds neither of its two values means a
-    different entrance script (another game version or language file): that
-    door is left alone and reported once."""
+    vanilla value. A word that holds neither of its two values is left alone
+    and its area returned: either the script is not in memory yet (the world
+    map loads it a moment after the module flips; one early read printed a
+    warning for every door at once, Discord 2026-11) or it is a different
+    entrance script (another game version or language file). The caller
+    retries and reports only what stays wrong (enforce_story_keys)."""
     table = story_key_table(ctx)
     script = ctx.ff8.read_bytes(memory.ENTRANCE_SCRIPT, memory.ENTRANCE_SCRIPT_LEN)
+    bad: set[str] = set()
     for area, info in table.items():
         targets = [(off, locked if area in shut else vanilla, vanilla, locked)
                    for off, vanilla, locked in info["lock"]]
@@ -1545,15 +1617,12 @@ def apply_doors(ctx: FF8Context, shut: set[str], early: set[str] = frozenset()) 
         current = [struct.unpack_from("<H", script, off)[0] for off, *_ in targets]
         if any(cur not in (vanilla, locked)
                for cur, (_off, _target, vanilla, locked) in zip(current, targets)):
-            if area not in ctx.doors_mismatch_logged:
-                ctx.doors_mismatch_logged.add(area)
-                logger.warning("Story keys: the entrance script does not match "
-                               "the expected game data at %s's door; that door "
-                               "is left as the game has it", area)
+            bad.add(area)
             continue
         for cur, (off, target, _v, _l) in zip(current, targets):
             if cur != target:
                 ctx.ff8.write_u16(memory.ENTRANCE_SCRIPT + off, target)
+    return bad
 
 
 def enforce_story_keys(ctx: FF8Context) -> None:
@@ -1582,20 +1651,36 @@ def enforce_story_keys(ctx: FF8Context) -> None:
                                    through[0], req[2], moment_true(ctx))
         ctx.doors_applied = None
         ctx.early_applied = None
+        ctx.doors_retry = 0
         return
     if not ctx.items_synced:
         return
     shut = doors_to_shut(ctx)
     early = doors_to_open_early(ctx)
-    if shut != ctx.doors_applied or early != ctx.early_applied:
-        apply_doors(ctx, shut, early)
-        if ctx.doors_applied is not None:
-            for area in sorted(ctx.doors_applied - shut):
-                logger.info("Story keys: %s is open", area)
-        for area in sorted(early - (ctx.early_applied or set())):
-            logger.info("Story keys: %s is open early (moment %d)", area, moment_true(ctx))
-        ctx.doors_applied = shut
-        ctx.early_applied = early
+    changed = shut != ctx.doors_applied or early != ctx.early_applied
+    if changed or ctx.doors_retry:
+        bad = apply_doors(ctx, shut, early)
+        if changed:
+            if ctx.doors_applied is not None:
+                for area in sorted(ctx.doors_applied - shut):
+                    logger.info("Story keys: %s is open", area)
+            for area in sorted(early - (ctx.early_applied or set())):
+                logger.info("Story keys: %s is open early (moment %d)", area, moment_true(ctx))
+            ctx.doors_applied = shut
+            ctx.early_applied = early
+        # Doors that read wrong are tried again every tick (the door guard
+        # holds the shut ones meanwhile) and reported once, in one line, only
+        # if they are still wrong after DOOR_MISMATCH_TICKS.
+        ctx.doors_retry = min(ctx.doors_retry + 1, DOOR_MISMATCH_TICKS) if bad else 0
+        new = sorted(bad - ctx.doors_mismatch_logged)
+        if new and ctx.doors_retry >= DOOR_MISMATCH_TICKS:
+            ctx.doors_mismatch_logged |= bad
+            logger.warning("Story keys: the entrance script does not match the "
+                           "expected game data at %d door%s (%s); %s left as the "
+                           "game has %s. A modded or non-English world map does "
+                           "this.", len(new), "" if len(new) == 1 else "s",
+                           ", ".join(new), "it is" if len(new) == 1 else "they are",
+                           "it" if len(new) == 1 else "them")
     announce_shut_door(ctx, shut)
 
 
@@ -1736,14 +1821,19 @@ def enforce_magic(ctx: FF8Context):
     prev_by_char, ctx.magic_prev_by_char = ctx.magic_prev_by_char, by_char
     if dream_rewind(snap, moment):
         moment = ctx.magic_last_moment   # Laguna's first dream, not an earlier save
+    floor = granted_magic_floor(ctx)
     if ctx.magic_expected is None or moment < ctx.magic_last_moment:
         if ctx.magic_expected is not None:
             logger.info("Checks-only magic: ledger re-baselined "
                         "(an earlier save was loaded).")
-        ctx.magic_expected = totals
+        ctx.magic_expected = {sid: max(totals.get(sid, 0), floor.get(sid, 0))
+                              for sid in set(totals) | set(floor)}
         ctx.magic_last_moment = moment
         return
     ctx.magic_last_moment = moment
+    for sid, qty in floor.items():
+        if ctx.magic_expected.get(sid, 0) < qty:
+            ctx.magic_expected[sid] = qty
     keep_refined = (refined_magic_kept(ctx) and menu_seen and not battle_seen
                     and prev_items is not None
                     and any(items.get(iid, 0) < qty
@@ -1793,6 +1883,11 @@ def track_battle(ctx: FF8Context):
                 or (ctx.battle_active and (module in MOMENT_BATTLE_MODULES
                                            or ctx.ff8.read_u8(memory.POST_BATTLE) != 0)))
     if fighting:
+        ctx.battle_since_safe = True
+        if not ctx.battle_active:
+            # FIELD_ID keeps the screen a fight was started from (as it does
+            # through a card game); read once, at the start
+            ctx.battle_field = ctx.ff8.field_id()
         ctx.last_encounter = ctx.ff8.encounter_id()
         if ctx.ff8.battle_results():
             ctx.results_seen = True
@@ -1812,6 +1907,7 @@ def track_battle(ctx: FF8Context):
         elif ctx.results_seen:
             ctx.last_battle_outcome = "won"
             ctx.won_encounters.add(ctx.last_encounter)
+            ctx.won_fights.add((ctx.last_encounter, ctx.battle_field))
             logger.info(f"Battle won: encounter {ctx.last_encounter}")
         else:
             ctx.last_battle_outcome = "escaped"
@@ -2031,6 +2127,11 @@ def trigger_satisfied(ctx: FF8Context, kind: str, value, snap: memory.SavemapSna
         return snap.game_moment() >= value
     if kind == "boss":
         return value in ctx.won_encounters
+    if kind == "boss_at":
+        # a boss whose encounter id is reused on several screens: the win
+        # counts only on one of FIELDS
+        enc, fields = value
+        return any((enc, f) in ctx.won_fights for f in fields)
     if kind == "gf_flag":
         # rising edge not caused by our own write = the vanilla game granted it
         return (gf_flags[value] and not ctx.prev_gf_flags[value]
@@ -2044,6 +2145,21 @@ def trigger_satisfied(ctx: FF8Context, kind: str, value, snap: memory.SavemapSna
         # never look like a use.
         count = item_counts.setdefault(value, snap.count_item(value))
         return count < ctx.prev_item_counts.get(value, 0)
+    if kind == "item_used_in_battle":
+        # The count fell across a battle: the item was used in the fight
+        # (refining or selling it happens in a menu, with no battle between
+        # two check passes). Phoenix: the dream bit cannot rise for a player
+        # who already holds the multiworld's GF Phoenix.
+        count = item_counts.setdefault(value, snap.count_item(value))
+        return ctx.battle_since_safe and count < ctx.prev_item_counts.get(value, 0)
+    if kind == "boss_after":
+        # ENC won this session with another check already credited:
+        # Gilgamesh only turns up at the Disc 3 Seifer fight for a party that
+        # earned Odin, and the vanilla Odin behind that check is taken back.
+        enc, id_offset = value
+        other = BASE_ID + id_offset
+        return (enc in ctx.won_encounters
+                and (other in ctx.checked_locations or other in ctx.locations_checked))
     if kind == "draw":
         # Nonzero state = drawn (possibly while offline; states start 0 at new
         # game). A point that refilled to Full before we ever saw it nonzero is
@@ -2321,6 +2437,11 @@ def resolve_pending_draws(ctx: FF8Context, snap: memory.SavemapSnapshot) -> None
                   if a > b}
     if prev_totals is not None and dream == prev_dream:
         drawn |= {sid for sid, qty in totals.items() if qty > prev_totals.get(sid, 0)}
+    if ctx.sweeps_off and ctx.sweep_clean:
+        # No sweep runs any more and the leftovers were cleared: a bit that
+        # is up on a granted-but-undrawn spell was put there by Draw -> Cast.
+        drawn |= {spell for spell in ctx.magic_pending if _drawn_bit(snap, spell)}
+    ctx.sweep_clean = ctx.sweeps_off
     drawn = {sid for sid in drawn if 1 <= sid <= memory.MAGIC_DRAWN_LEN * 8}
     resolved = drawn & ctx.magic_pending
     for spell in sorted(drawn):
@@ -2351,6 +2472,62 @@ def apply_code_patches(ctx: FF8Context) -> None:
     else:
         logger.warning("First Draw: could not patch FF8_EN.exe (%s), so a spell an "
                        "enemy casts at you may still count as drawn.", result)
+    # The battle sweeps (memory.MAGIC_SWEEP_PATCHES): both or neither.
+    ctx.sweeps_off = ctx.sweep_clean = False
+    try:
+        sites = memory.MAGIC_SWEEP_PATCHES
+        current = [ctx.ff8.read_bytes(offset, len(vanilla)) for offset, vanilla, _ in sites]
+        if all(cur in (vanilla, patched)
+               for cur, (_, vanilla, patched) in zip(current, sites)):
+            for offset, vanilla, patched in sites:
+                ctx.ff8.patch_code(offset, vanilla, patched)
+            ctx.sweeps_off = True
+            result = "patched"
+        else:
+            result = "mismatch"
+    except Exception as e:
+        result = f"failed ({type(e).__name__})"
+    if ctx.sweeps_off:
+        logger.debug("First Draw: battle sweeps off (%s)", result)
+    else:
+        logger.warning("First Draw: could not patch FF8_EN.exe (%s). Spells sent by "
+                       "the multiworld count as drawn only once you stock more "
+                       "of them or empty a draw point; Draw -> Cast will not "
+                       "count for those.", result)
+
+
+def maintain_draw_point_patches(ctx: FF8Context) -> None:
+    """Runs every connected tick; acts once per attach and slot. With field
+    draw point checks on, anyone holding the Draw command can take a field
+    draw point even when they can't stock another copy of its spell
+    (memory.DRAW_POINT_PATCHES): they get 0 copies, the point drains and the
+    check sends. A slot without those checks gets the vanilla bytes back (a
+    second seed in the same game process). Both sites are checked before
+    either is written, so a mod that owns one leaves the game vanilla."""
+    want = bool(ctx.slot_data.get("draw_point_checks"))
+    if ctx.draw_patches_on == want:
+        return
+    ctx.draw_patches_on = want
+    sites = memory.DRAW_POINT_PATCHES
+    try:
+        current = [ctx.ff8.read_bytes(offset, len(vanilla))
+                   for offset, vanilla, _ in sites]
+        if any(cur not in (vanilla, patched)
+               for cur, (_, vanilla, patched) in zip(current, sites)):
+            result = "mismatch"
+        else:
+            for offset, vanilla, patched in sites:
+                old, new = (vanilla, patched) if want else (patched, vanilla)
+                ctx.ff8.patch_code(offset, old, new)
+            result = "patched" if want else "restored"
+    except Exception as e:
+        result = f"failed ({type(e).__name__})"
+    if result in ("patched", "restored"):
+        logger.debug("Draw points: full party members can drain a point (%s)", result)
+    elif want:
+        logger.warning("Draw points: could not patch FF8_EN.exe (%s). A party member "
+                       "who already holds 100 of a draw point's spell can't take its "
+                       "check; give Draw to someone with room for it.", result)
 
 
 def _remember_tt(ctx: FF8Context, snap: memory.SavemapSnapshot) -> None:
@@ -2410,7 +2587,7 @@ async def detect_checks(ctx: FF8Context) -> list[int]:
         ctx.prev_item_counts = {
             v: snap.count_item(v)
             for loc in LOCATION_TABLE for k, v in loc.triggers
-            if k in ("item", "item_gone")
+            if k in ("item", "item_gone", "item_used_in_battle")
         }
         # Offline catch-up for cameo-GF checks: bit set, unchecked, not granted
         # by the multiworld -> the vanilla game granted it while we were away.
@@ -2461,11 +2638,13 @@ async def detect_checks(ctx: FF8Context) -> list[int]:
             ctx.prev_gf_flags[gf] = False
             logger.info(f"Offline catch-up: vanilla GF {GF_ORDER[gf]} "
                         "intercepted -> check sent")
+        ctx.battle_since_safe = False
         _thaw(ctx)
         return new_checks
 
     satisfied: list[tuple] = []
-    for loc in LOCATION_TABLE:
+    # RETIRED_LOCATIONS: only an older seed still lists them as missing
+    for loc in (*LOCATION_TABLE, *RETIRED_LOCATIONS):
         loc_id = BASE_ID + loc.id_offset
         if loc_id in ctx.locations_checked or loc_id not in ctx.missing_locations:
             continue
@@ -2482,6 +2661,9 @@ async def detect_checks(ctx: FF8Context) -> list[int]:
 
     for loc, loc_id in satisfied:
         new_checks.append(loc_id)
+        if loc in RETIRED_LOCATIONS:
+            logger.info(f"{loc.name} cannot be reached in the game and newer seeds "
+                        "no longer have it: its item is sent now")
         if loc.gf is not None and loc.gf not in expected and gf_flags[loc.gf]:
             ctx.ff8.set_gf_unlocked(loc.gf, False)
             gf_flags[loc.gf] = False
@@ -2495,6 +2677,7 @@ async def detect_checks(ctx: FF8Context) -> list[int]:
     ctx.prev_gf_flags = gf_flags
     ctx.prev_item_counts.update(item_counts)
     ctx.prev_dream_flags = snap.read_u8(memory.DREAM_FLAGS)
+    ctx.battle_since_safe = False
     _remember_tt(ctx, snap)
     ctx.max_moment = max(ctx.max_moment, moment)
     _thaw(ctx)
@@ -2566,6 +2749,67 @@ def drop_spent_key_item(ctx: FF8Context, data) -> None:
                     "in your inventory has been removed.")
 
 
+def magic_grants(ctx: FF8Context, upto: int | None = None
+                 ) -> dict[int, tuple[int, int, str]]:
+    """What each magic-bearing item among the first UPTO received stocks:
+    position in items_received -> (spell id, amount, log note).
+
+    Everything is decided by position, so redelivery to an older save replays
+    the same spells and the same rolled amounts:
+      - the Nth copy of a progressive family delivers its Nth stage;
+      - under progressive magic a "<Spell> Stock" of a family spell tops the
+        family up instead of jumping the chain: it gives the highest stage
+        the copies BEFORE it had unlocked, never above its own spell and
+        never below the first stage."""
+    out: dict[int, tuple[int, int, str]] = {}
+    seen: dict[int, int] = {}       # progressive item id -> copies so far
+    progressive = bool(ctx.slot_data.get("progressive_magic"))
+    for idx, net_item in enumerate(ctx.items_received[:upto]):
+        data = ITEM_DATA_BY_ID.get(net_item.item)
+        if data is None:
+            continue
+        kind = data.grant[0]
+        if kind == "magic":
+            out[idx] = (data.grant[1], data.grant[2], "")
+        elif kind == "stock":
+            spell = data.grant[1]
+            qty = rolled_magic_qty(ctx, net_item, data.grant[2])
+            family = PROGRESSIVE_STAGE_OF.get(spell) if progressive else None
+            if family is not None:
+                name, own_stage = family
+                unlocked = seen.get(PROGRESSIVE_ITEM_IDS[name], 0)
+                stage = max(0, min(own_stage, unlocked - 1))
+                spell = PROGRESSIVE_MAGIC_STAGES[name][stage][0]
+            note = f"{data.name}: {SPELL_NAMES.get(spell)} x{qty}"
+            if spell != data.grant[1]:
+                note += (f" ({name} is at stage {min(unlocked, own_stage + 1)}: "
+                         "the stock tops up what you have unlocked)")
+            out[idx] = (spell, qty, note)
+        elif kind == "prog_magic":
+            stages = PROGRESSIVE_MAGIC_STAGES[data.grant[1]]
+            stage = min(seen.get(net_item.item, 0), len(stages) - 1)
+            seen[net_item.item] = seen.get(net_item.item, 0) + 1
+            spell, qty = stages[stage]
+            qty = rolled_magic_qty(ctx, net_item, qty)
+            out[idx] = (spell, qty, f"{data.name} stage {stage + 1}: "
+                                    f"{SPELL_NAMES.get(spell)} x{qty}")
+    return out
+
+
+def granted_magic_floor(ctx: FF8Context) -> dict[int, int]:
+    """Per spell, everything the multiworld has delivered to the save now
+    loaded (its own cursor). The draw cap never sits below this: a ledger
+    carried over from another save, or one baselined on a half-read savemap,
+    took granted stock back ("repossessed 6 Thunder (stock 6 > cap 0)" after
+    a load, Discord 2026-11). Granted stock is the player's whatever the
+    ledger thinks."""
+    cursor = read_save_state(ctx) or 0
+    floor: dict[int, int] = {}
+    for spell, qty, _note in magic_grants(ctx, cursor).values():
+        floor[spell] = floor.get(spell, 0) + qty
+    return floor
+
+
 def rolled_magic_qty(ctx: FF8Context, net_item, default: int) -> int:
     """The amount the generator rolled for this copy of a spell stock or
     progressive magic (slot_data "magic_quantities", keyed by where it was
@@ -2611,6 +2855,7 @@ async def grant_items(ctx: FF8Context):
     applied = start
     applied_this_tick = 0
     magic_written = False
+    grants = magic_grants(ctx) if start < len(ctx.items_received) else {}
     for idx, net_item in enumerate(ctx.items_received[start:], start=start):
         data = ITEM_DATA_BY_ID.get(net_item.item)
         if data is None:
@@ -2618,23 +2863,11 @@ async def grant_items(ctx: FF8Context):
         else:
             kind = data.grant[0]
             magic_grant = None
-            if kind == "magic":
-                magic_grant = (data.grant[1], data.grant[2])
-            elif kind == "stock":
-                magic_grant = (data.grant[1], rolled_magic_qty(ctx, net_item, data.grant[2]))
-                logger.info(f"{data.name}: {SPELL_NAMES.get(magic_grant[0])} "
-                            f"x{magic_grant[1]}")
-            elif kind == "prog_magic":
-                # The Nth copy of a family delivers its Nth stage; count is by
-                # position in items_received, so redelivery to an older save
-                # replays the exact same stages (and the same rolled amounts).
-                stages = PROGRESSIVE_MAGIC_STAGES[data.grant[1]]
-                stage = min(sum(1 for prev in ctx.items_received[:idx]
-                                if prev.item == net_item.item), len(stages) - 1)
-                spell, qty = stages[stage]
-                magic_grant = (spell, rolled_magic_qty(ctx, net_item, qty))
-                logger.info(f"{data.name} stage {stage + 1}: "
-                            f"{SPELL_NAMES.get(magic_grant[0])} x{magic_grant[1]}")
+            if idx in grants:
+                spell, qty, note = grants[idx]
+                magic_grant = (spell, qty)
+                if note:
+                    logger.info(note)
             if kind == "gf":
                 ctx.ap_set_gf_flags.add(data.grant[1])
                 ctx.ff8.set_gf_unlocked(data.grant[1], True)
@@ -2695,6 +2928,13 @@ async def grant_items(ctx: FF8Context):
                     logger.info(f"{vname} received, but Vehicle Unlocks is off "
                                 "for this slot: the item does nothing here, and "
                                 "the story hands the ship over on Disc 3.")
+                elif (data.grant[1] == "ragnarok"
+                      and moment_true(ctx) < RAGNAROK_EARLIEST_MOMENT):
+                    logger.info(f"{vname} received: it is held until you leave "
+                                "the Garden for the Timber mission (the story keeps "
+                                "the world map on rails until then). From there, "
+                                "win or flee a random battle on the world map and "
+                                "it will appear beside you.")
                 elif moment_true(ctx) >= threshold and not vehicle_gates_active(ctx):
                     logger.info(f"{vname} received: the story's ship is already "
                                 "yours and stays where you left it. After a "
@@ -2751,6 +2991,8 @@ async def grant_items(ctx: FF8Context):
     for gf in expected_gfs:
         if gf == DIABLOS_GF and ctx.lamp_window:
             continue   # hidden on purpose so the Magical Lamp works (see maintain_lamp_window)
+        if gf == CACTUAR_GF and ctx.cactuar_window:
+            continue   # hidden so the Jumbo Cactuar shows up (maintain_cactuar_window)
         if not gf_flags[gf]:
             ctx.ap_set_gf_flags.add(gf)
             ctx.ff8.set_gf_unlocked(gf, True)
@@ -2787,6 +3029,24 @@ async def grant_items(ctx: FF8Context):
         if (cur & expected_dream) != expected_dream:
             ctx.ap_set_dream_bits |= expected_dream
             ctx.ff8.set_bits(memory.DREAM_FLAGS, expected_dream)
+    # The vanilla cameo GFs are taken back like any other GF once their check
+    # has paid out: until 2026-12 they were additive, so beating Odin gave
+    # the location's item AND Odin, with "GF Odin" still sitting in someone's
+    # world (Discord 2026-11). Only where the check exists in this slot and is
+    # credited; a bit the multiworld granted is never touched. With Odin
+    # gone the Disc 3 Seifer fight plays its no-Odin version, which is why
+    # "Gilgamesh Arrives" also fires on that win (boss_after).
+    owned = expected_dream_mask(ctx)
+    cur = ctx.ff8.read_u8(memory.DREAM_FLAGS)
+    for bit, lid in CAMEO_CHECKS.items():
+        if (cur & bit and not owned & bit
+                and (lid in ctx.checked_locations or lid in ctx.locations_checked)):
+            ctx.ff8.write_u8(memory.DREAM_FLAGS, ctx.ff8.read_u8(memory.DREAM_FLAGS) & ~bit)
+            ctx.ap_set_dream_bits &= ~bit
+            ctx.prev_dream_flags &= ~bit
+            logger.info(f"Vanilla {CAMEO_NAMES[bit]} taken back (its check was "
+                        f"already credited; the multiworld item GF "
+                        f"{CAMEO_NAMES[bit]} is how you keep it)")
     # The item menu has safe ticks of its own (module 6 with IN_MENU down). A
     # key item used there is gone until its fight or scene has played out, and
     # handing it back in between left the player holding a second Magical
@@ -2846,6 +3106,14 @@ async def grant_items(ctx: FF8Context):
 
 # (gf, signature ability) -> its "<GF> Learns <ability>" check.
 _LOCATION_ID_BY_NAME = {loc.name: BASE_ID + loc.id_offset for loc in LOCATION_TABLE}
+# cameo-GF dream bit -> the check that stands in for earning it
+CAMEO_NAMES = {memory.DREAM_ODIN: "Odin", memory.DREAM_PHOENIX: "Phoenix",
+               memory.DREAM_GILGAMESH: "Gilgamesh"}
+CAMEO_CHECKS: dict[int, int] = {
+    memory.DREAM_ODIN: _LOCATION_ID_BY_NAME["Centra Ruins: Odin Defeated"],
+    memory.DREAM_PHOENIX: _LOCATION_ID_BY_NAME["Phoenix Summoned"],
+    memory.DREAM_GILGAMESH: _LOCATION_ID_BY_NAME["Gilgamesh Arrives"],
+}
 SIGNATURE_LEARN_LOCATION: dict[tuple[int, int], int] = {
     (gf, aid): _LOCATION_ID_BY_NAME[f"{GF_ORDER[gf]} Learns {GF_ABILITY_NAMES[aid]}"]
     for gf, ids in GF_SIGNATURE_ABILITIES.items() for aid in ids}
@@ -2970,6 +3238,11 @@ def enforce_gf_locks(ctx: FF8Context):
 # slack leave room for FFNx's speed-up modes.
 LOAD_TIME_FACTOR = 10
 LOAD_TIME_SLACK = 10
+# A suspected load is confirmed on this many ticks outside a menu (a borrowed
+# savemap is given one extra tick to come back), and "the same save" may have
+# walked this many steps since the suspicion began.
+LOAD_SETTLE_TICKS = 2
+LOAD_STEP_ALLOWANCE = 400
 
 
 def save_loaded(ctx: FF8Context, log: bool = True) -> None:
@@ -2999,18 +3272,47 @@ def _play_time_jumped(prev: tuple[int, float], play: int, now: float) -> bool:
     return played < 0 or played > LOAD_TIME_FACTOR * waited + LOAD_TIME_SLACK
 
 
-def track_save_load(ctx: FF8Context, now: float | None = None) -> None:
-    """Every tick: notice a save load from the play-time counter (or the
-    title screen, where one is visible).
+def _save_signature(ctx: FF8Context) -> tuple[int, int, int, int]:
+    """Counters that tell two saves apart where the play time cannot: steps
+    walked, battles won, battles fled (none ever falls within one save) and
+    the AP delivery cursor in the save's own header (-1 = no header)."""
+    ff8 = ctx.ff8
+    cursor = (ff8.read_u16(memory.AP_STATE_APPLIED_OFF)
+              if ff8.read_u16(memory.AP_STATE_MAGIC_OFF) == memory.AP_STATE_MAGIC else -1)
+    return (ff8.read_u32(memory.STEPS), ff8.read_u32(memory.BATTLES_WON),
+            ff8.read_u16(memory.BATTLES_ESCAPED), cursor)
 
-    A jump seen while a menu is up is only a suspicion (ctx.load_suspect, the
-    clock from before it): players reported "Another save was loaded" at the
-    game's tutorials (Discord, 2026-10-07/08), and each false alarm re-read
-    every baseline. The tutorial swapping in its own save data while the menu
-    is up is the working theory, not yet captured live. The jump is judged
-    against the clock from before it once the menu is gone: back on that
-    timeline means the menu only borrowed the counter, anything else is a
-    load. The watcher treats the ticks in between as unsafe."""
+
+def _signature_regressed(prev: tuple[int, int, int, int],
+                         sig: tuple[int, int, int, int]) -> bool:
+    return any(now < before for before, now in zip(prev[:3], sig[:3]))
+
+
+def _same_save(before: tuple[int, int, int, int], sig: tuple[int, int, int, int]) -> bool:
+    """Is SIG the save BEFORE was read from, a moment later? No battle can
+    finish and no item can be delivered while a load is suspected; a few
+    steps can be walked on the way out of a menu."""
+    return (0 <= sig[0] - before[0] <= LOAD_STEP_ALLOWANCE and sig[1:] == before[1:])
+
+
+def track_save_load(ctx: FF8Context, now: float | None = None) -> None:
+    """Every tick: notice a save load from the play-time counter and the
+    save's own counters (or the title screen, where one is visible).
+
+    Any jump is first a suspicion (ctx.load_suspect, the clock and signature
+    from before it), and the watcher treats the ticks until it is settled as
+    unsafe. It is settled outside menus only:
+      - back on the old clock AND the old counters: the savemap was borrowed
+        and returned (the game's tutorials swap in their own data; players
+        saw "Another save was loaded" there, Discord 2026-10-07/08 and again
+        on v0.10.0, where a swap that began a tick before the menu flag was
+        still taken for a load on the spot);
+      - anything else, LOAD_SETTLE_TICKS in a row: a load.
+    The counters matter because the clock alone is forgiving: after a minute
+    in the load screen a save up to ten minutes AHEAD passed for the same
+    timeline, and the previous save's baselines were applied to it (the
+    magic ledger took back a granted stock, "repossessed 6 Thunder (stock 6
+    > cap 0)", Discord 2026-11)."""
     module = ctx.ff8.read_u16(memory.MODULE_DISPATCH)
     if module == memory.MODULE_TITLE:
         save_loaded(ctx, log=False)
@@ -3018,22 +3320,32 @@ def track_save_load(ctx: FF8Context, now: float | None = None) -> None:
         return
     now = time.monotonic() if now is None else now
     play = ctx.ff8.read_u32(memory.GAME_TIME)
+    sig = _save_signature(ctx)
     in_menu = module == memory.MODULE_MENU or ctx.ff8.read_u8(memory.IN_MENU) != 0
     if ctx.load_suspect is not None:
         if in_menu:
+            ctx.load_settle = 0
             return
-        suspect, ctx.load_suspect = ctx.load_suspect, None
-        ctx.load_clock = (play, now)
-        if _play_time_jumped(suspect, play, now):
+        before_sig = ctx.load_suspect_sig
+        back = (not _play_time_jumped(ctx.load_suspect, play, now)
+                and (before_sig is None or _same_save(before_sig, sig)))
+        ctx.load_settle += 1
+        if not back and ctx.load_settle < LOAD_SETTLE_TICKS:
+            return
+        ctx.load_suspect = None
+        ctx.load_clock, ctx.load_sig = (play, now), sig
+        if not back:
             save_loaded(ctx)
         return
-    prev, ctx.load_clock = ctx.load_clock, (play, now)
-    if prev is None or not _play_time_jumped(prev, play, now):
+    prev, prev_sig = ctx.load_clock, ctx.load_sig
+    ctx.load_clock, ctx.load_sig = (play, now), sig
+    if prev is None:
         return
-    if in_menu:
-        ctx.load_suspect = prev
-    else:
-        save_loaded(ctx)
+    if not (_play_time_jumped(prev, play, now)
+            or (prev_sig is not None and _signature_regressed(prev_sig, sig))):
+        return
+    ctx.load_suspect, ctx.load_suspect_sig = prev, prev_sig
+    ctx.load_settle = 0 if in_menu else 1
 
 
 def _instance_lock_path() -> str:
@@ -3404,6 +3716,56 @@ def maintain_lamp_window(ctx: FF8Context) -> None:
                     "Lamp can be used; he comes back when you close it")
 
 
+CACTUAR_GF = 13
+CACTUAR_ISLAND_SEGMENT = 630    # the island's one world-map segment (wmx region
+                                # "Esthar- Cactuar Island", tools/mapgen)
+JUMBO_CACTUAR_LOCATIONS = (BASE_ID + 13,       # "Cactuar Island: Jumbo Cactuar"
+                           _LOCATION_ID_BY_NAME["Jumbo Cactuar Defeated"])
+
+
+def maintain_cactuar_window(ctx: FF8Context) -> None:
+    """Every tick. The Jumbo Cactuar does not come up out of the sand for a
+    party that already owns GF Cactuar, so a player who got the GF from the
+    multiworld first lost both of its checks (Discord 2026-11). Same cure as
+    the Magical Lamp: while the party stands on Cactuar Island with one of
+    those checks open and a multiworld Cactuar, the GF is set aside (through
+    a battle started there too) and handed back on leaving. The fight's win
+    credits the checks through their boss trigger; the game's own hand-over
+    then sets the byte again."""
+    if not ctx.slot or not ctx.ff8.attached or not ctx.items_synced:
+        return
+    module = ctx.ff8.read_u16(memory.MODULE_DISPATCH)
+    in_battle = module in MOMENT_BATTLE_MODULES
+    on_island = False
+    if module == memory.MODULE_WORLDMAP:
+        x, y, _z = ctx.ff8.world_pos()
+        on_island = world_segment(x, y) == CACTUAR_ISLAND_SEGMENT
+    open_checks = any(lid in ctx.missing_locations and lid not in ctx.locations_checked
+                      for lid in JUMBO_CACTUAR_LOCATIONS)
+    if ctx.cactuar_window:
+        if open_checks and (on_island or in_battle):
+            return                       # keep him hidden until this is over
+        ctx.cactuar_window = False
+        if not ctx.ff8.gf_unlocked(CACTUAR_GF):
+            # left the island (or opened a menu off it) without the fight:
+            # our write, not a vanilla hand-over (see maintain_lamp_window)
+            ctx.ff8.set_gf_unlocked(CACTUAR_GF, True)
+            ctx.ap_set_gf_flags.add(CACTUAR_GF)
+        return
+    if not on_island or not open_checks:
+        return
+    if CACTUAR_GF not in expected_gf_indices(ctx) or not ctx.ff8.gf_unlocked(CACTUAR_GF):
+        return
+    ctx.cactuar_window = True
+    ctx.ff8.set_gf_unlocked(CACTUAR_GF, False)
+    if not ctx.cactuar_window_logged:
+        ctx.cactuar_window_logged = True
+        logger.info("Cactuar Island: GF Cactuar is set aside while you are on the "
+                    "island so the Jumbo Cactuar can appear; he comes back when "
+                    "you leave. If the giant is not there yet, win or flee one "
+                    "battle on the island.")
+
+
 # --- Phase 4 options: card rules, enemy power, AP multiplier ----------------
 TT_RULES_NO_RANDOM = 1          # options.TripleTriadRules
 TT_RULES_OPEN_NO_RANDOM = 2
@@ -3454,14 +3816,34 @@ def apply_enemy_power(ctx: FF8Context) -> None:
                 logger.info(f"Enemy Power: enemies fight at {pct}% (HP, Str, Vit, Mag, Spr)")
 
 
+def next_gf_ability(gf: int, mask: int, aps: bytes) -> int:
+    """The ability a GF moves on to after finishing one: the first in its
+    learn list that is neither learned nor already paid for (a full counter
+    with the bit down is an ability the lock options are holding back), with
+    its prerequisite learned. 0 = nothing left."""
+    pre = GF_ABILITY_PREREQ.get(gf, {})
+    open_ = [aid for i, aid in enumerate(GF_LEARN_LISTS[gf])
+             if not mask >> aid & 1 and aps[i] < GF_ABILITY_AP[aid]]
+    for aid in open_:
+        if aid not in pre or mask >> pre[aid] & 1:
+            return aid
+    return open_[0] if open_ else 0
+
+
 def apply_ap_multiplier(ctx: FF8Context) -> None:
     """Safe ticks. Diff every GF's per-ability AP counters against the last
     safe tick; a counter that rose is this battle's award (the game credits
-    the one ability each junctioned GF is learning), so it gets (mult-1)
-    times that again, capped at the byte. A GF whose learned mask changed
-    in between finished an ability this battle: its award stays as the game
-    left it (the counter now belongs to the next ability, and the game
-    completes an over-full counter on the next award anyway)."""
+    the one ability each junctioned GF is learning), and the GF gets
+    (mult-1) times that again on the ability it is learning NOW:
+      - the same counter when nothing was finished;
+      - the next ability's when the award itself finished one (until
+        2026-12 that GF got no bonus at all for the battle).
+    The game only looks at a counter when it awards AP, so a bonus that
+    reaches the ability's cost used to leave it "40/40" and unlearned until
+    the next fight (Discord 2026-11). The client now finishes it the way the
+    game does: learned bit up, counter at cost, and the GF moves on to its
+    next ability (next_gf_ability). AP past the cost is dropped, as in the
+    game."""
     mult = ctx.slot_data.get("ap_multiplier", 1) or 1
     if mult <= 1:
         return
@@ -3471,22 +3853,44 @@ def apply_ap_multiplier(ctx: FF8Context) -> None:
     ctx.gf_ap_prev, ctx.gf_mask_prev = cur, masks
     if prev is None or prev_masks is None:
         return
-    bonus_total = 0
+    award, boosted, learned = 0, 0, []
     for gf in range(memory.GF_COUNT):
-        if masks[gf] != prev_masks[gf]:
+        gains = [(cur[gf][slot] - prev[gf][slot], slot) for slot in range(memory.GF_AP_LEN)
+                 if cur[gf][slot] > prev[gf][slot]]
+        if not gains:
             continue
-        for slot in range(memory.GF_AP_LEN):
-            gain = cur[gf][slot] - prev[gf][slot]
-            if gain <= 0:
+        gain, slot = max(gains)
+        lst = GF_LEARN_LISTS[gf]
+        if masks[gf] != prev_masks[gf]:
+            # the award finished an ability: the bonus goes to its successor
+            now = ctx.ff8.gf_learning(gf)
+            if now not in lst:
                 continue
-            bonus = min(255 - cur[gf][slot], gain * (mult - 1))
-            if bonus > 0:
-                ctx.ff8.write_gf_ap(gf, slot, cur[gf][slot] + bonus)
-                bonus_total += bonus
-    if bonus_total:
-        # keep the baseline in step with our own write
+            slot = lst.index(now)
+        if slot >= len(lst) or masks[gf] >> lst[slot] & 1:
+            continue                # not a learnable slot, or already learned
+        aid = lst[slot]
+        cost = GF_ABILITY_AP[aid] or 255
+        have = cur[gf][slot]
+        if have >= cost:
+            continue                # paid for and held back by a lock option
+        total = min(cost, have + gain * (mult - 1))
+        ctx.ff8.write_gf_ap(gf, slot, total)
+        award, boosted = max(award, gain), boosted + 1
+        if total >= cost:
+            mask = masks[gf] | 1 << aid
+            ctx.ff8.write_gf_abilities(gf, mask)
+            aps = bytearray(cur[gf])
+            aps[slot] = total
+            ctx.ff8.set_gf_learning(gf, next_gf_ability(gf, mask, bytes(aps)))
+            learned.append(f"{GF_ORDER[gf]} learned {GF_ABILITY_NAMES[aid]}")
+    if boosted:
+        # keep the baselines in step with our own writes
         ctx.gf_ap_prev = ctx.ff8.gf_ap_arrays()
-        logger.info(f"AP x{mult}: +{bonus_total} bonus AP")
+        ctx.gf_mask_prev = [ctx.ff8.gf_abilities(i) for i in range(memory.GF_COUNT)]
+        logger.info(f"AP x{mult}: the battle's {award} AP counted as {award * mult} "
+                    f"for {boosted} GF{'s' if boosted != 1 else ''}"
+                    + ("; " + ", ".join(learned) if learned else ""))
 
 
 def restore_spell_names_in_battle(ctx: FF8Context) -> None:
@@ -3580,6 +3984,7 @@ async def game_watcher(ctx: FF8Context):
                     ctx.kernel_text = ingame_text.KernelText(ctx.ff8)
                     ctx.draw_point_defs = read_draw_point_defs(ctx)
                     apply_code_patches(ctx)
+                    ctx.draw_patches_on = None
                 else:
                     # Say WHY, once per distinct cause: FF8_EN.exe present but
                     # unopenable, or a near-miss exe (Remastered, non-English,
@@ -3598,6 +4003,7 @@ async def game_watcher(ctx: FF8Context):
             ctx.ff8.read_u16(memory.MODULE_DISPATCH)
             if ctx.server and ctx.slot and maintain_single_instance(ctx):
                 track_save_load(ctx)
+                maintain_draw_point_patches(ctx)
                 # Vehicle moment-window + seeding runs every tick, on AND off
                 # the world map (seeding must happen off-map), before any moment
                 # reader — so track_goal etc. below see the stashed true value.
@@ -3609,6 +4015,7 @@ async def game_watcher(ctx: FF8Context):
                 restore_spell_names_in_battle(ctx)
                 apply_enemy_power(ctx)
                 maintain_lamp_window(ctx)
+                maintain_cactuar_window(ctx)
                 track_refine_window(ctx)
                 if ctx.slot_data.get("fast_travel"):
                     track_warp_window(ctx)

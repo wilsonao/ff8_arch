@@ -272,6 +272,12 @@ GF_ABILITIES_LEN = 16
 # learned (+64 `learning`). Byte-sized: costs top out at 250.
 GF_AP_OFFSET = 36
 GF_AP_LEN = 24
+# Hyne GFORCES.learning at +64 (after kills u16 +60 and KOs u16 +62): the
+# kernel ability id the GF is learning, 0 = none. Save library 2026-12: the
+# value's position in the GF's learn list is the index of the one AP counter
+# that is part-way (Quezacotl learning 1 = HP-J, list index 8, counter 8 at
+# 14/50), and a finished ability's counter rests at its cost.
+GF_LEARNING_OFFSET = 64
 GF_ABILITY_DEFAULTS: list[int] = [int.from_bytes(bytes.fromhex(h), "little") for h in (
     "1000f000000000000000000000000000",  # Quezacotl: Mag-J, Magic, GF, Draw, Item
     "2000f000000000000000000000000000",  # Shiva: Spr-J + commands
@@ -453,7 +459,38 @@ MAGIC_DRAWN_LEN = 7             # spell ids 1..56 -> bits 0..55: seven full byte
 MAGIC_CAST_DRAWN_CALL = 0x8D885             # module-relative: call 0x48B7A0
 MAGIC_CAST_DRAWN_CALL_BYTES = bytes.fromhex("e816dfffff")
 NOP5 = bytes.fromhex("0f1f440000")
+NOP7 = bytes.fromhex("0f1f8000000000")
+# The two sweeps' own write, `or [eax*4 + magic_drawn_once], edx`, inside the
+# battle-start (0x48B7E0) and battle-end (0x48B8B0) routines. With both gone
+# the mask is written by Draw -> Cast alone (and by the client, on a stock
+# rise or a drained draw point), so stock the multiworld handed over never
+# reads as drawn. Until 2026-12 the client let the sweeps run and cleared
+# the bits of granted-but-undrawn spells on every safe tick, which also
+# threw away a real Draw -> Cast of such a spell and showed the checks as
+# "satisfied but unsent" between ticks (Discord 2026-11: First Draw:
+# Tornado, Magic Collection 20/30/40).
+MAGIC_SWEEP_WRITE_BYTES = bytes.fromhex("0914855ce9cf01")
+MAGIC_SWEEP_PATCHES = (
+    (0x8B84E, MAGIC_SWEEP_WRITE_BYTES, NOP7),      # battle start
+    (0x8B93B, MAGIC_SWEEP_WRITE_BYTES, NOP7),      # battle end
+)
 PAGE_EXECUTE_READWRITE = 0x40
+# Field draw points (FF8_EN.exe 0x522770, 2026-10-26 xref of the table at
+# DRAW_POINT_DEFS). "Who will draw?" prints every name grey and turns one
+# white only when 0x47ED90(record, spell) says that character can take a copy
+# of the point's REAL spell (its first stack under 100, or a slot whose spell
+# byte is 0) AND the character has the Draw command. Anyone else adds 0
+# copies, gets the "can't draw" line and goes back to the menu, so the point
+# never drains and its check can't be taken while every Draw holder is full
+# of a spell the client's rename hides (Discord 2026-10-26: Laguna's dream,
+# Galbadia Garden). With draw point checks on, the client changes two jumps:
+# (module offset, vanilla bytes, patched bytes)
+DRAW_POINT_PATCHES = (
+    (0x122B65, bytes.fromhex("7564"), bytes.fromhex("9090")),  # 0x522B65 jne: no
+                                     # room keeps the name grey -> white = has Draw
+    (0x122E31, bytes.fromhex("7539"), bytes.fromhex("eb39")),  # 0x522E31 jne: 0
+                                     # copies -> "stocked 0" and the point drains
+)
 ENEMIES_SCANNED = 0x18FE964     # ennemy_scanned_once[20] (MISC2+60): bit per enemy
                                 # scan-page ever viewed. Offline 2026-08-31: popcount
                                 # 0..134 across 273 saves, monotone with progress in
@@ -1207,27 +1244,35 @@ class FF8Interface:
     def add_magic(self, spell_id: int, qty: int) -> bool:
         """Stock spells into the party's magic inventories: existing stacks
         anywhere in the permanent roster (records 0-5, Squall..Selphie) are
-        topped up (cap 100 each) before a new stack opens on Squall's first
-        empty slot, so a spell the Switch menu has moved around never
-        splinters into a second stack. The temporary Seifer/Edea records are
-        touched only once the permanent six are completely full (the
-        checks-only roster's 33 spell kinds can outgrow one character's 32
-        slots). Returns False if any of the stock found no room (all 8
-        characters full)."""
+        topped up (cap 100 each) before a new stack opens on the first
+        character who doesn't hold the spell yet, Squall first, so a spell
+        the Switch menu has moved around never splinters into a second stack.
+        A second stack on one character is the last resort, once everyone
+        with a free slot already holds the spell: the game only reads a
+        character's first stack, so a 100 + 60 Squall read as full and
+        couldn't draw the spell at a draw point (Discord 2026-10-26). The
+        temporary Seifer/Edea records are touched only once the permanent six
+        are completely full (the checks-only roster's 33 spell kinds can
+        outgrow one character's 32 slots). Returns False if any of the stock
+        found no room (all 8 characters full)."""
         raws: dict[int, bytearray] = {}
         for group in (range(CHAR_PERMANENT), range(CHAR_PERMANENT, CHAR_COUNT)):
-            for top_up in (True, False):
+            for phase in ("top_up", "new", "second"):
                 for char_index in group:
                     base = CHAR_BASE + char_index * CHAR_STRIDE + CHAR_MAGIC_OFFSET
                     if char_index not in raws:
                         raws[char_index] = bytearray(
                             self.read_bytes(base, CHAR_MAGIC_SLOTS * 2))
                     raw = raws[char_index]
+                    if phase == "new" and any(
+                            raw[s * 2] == spell_id and raw[s * 2 + 1]
+                            for s in range(CHAR_MAGIC_SLOTS)):
+                        continue
                     for slot in range(CHAR_MAGIC_SLOTS):
                         if qty <= 0:
                             return True
                         sid, have = raw[slot * 2], raw[slot * 2 + 1]
-                        if top_up:
+                        if phase == "top_up":
                             if sid == spell_id and 0 < have < 100:
                                 take = min(qty, 100 - have)
                                 raw[slot * 2 + 1] = have + take
@@ -1239,6 +1284,8 @@ class FF8Interface:
                             raw[slot * 2:slot * 2 + 2] = bytes([spell_id, take])
                             self.write_bytes(base + slot * 2, bytes([spell_id, take]))
                             qty -= take
+                            if phase == "new":
+                                break       # one stack per character
         return qty <= 0
 
     def remove_magic(self, spell_id: int, qty: int,
@@ -1453,6 +1500,14 @@ class FF8Interface:
     def write_gf_ap(self, gf_index: int, slot: int, value: int) -> None:
         self.write_u8(GF_RECORD_BASE + gf_index * GF_RECORD_STRIDE + GF_AP_OFFSET + slot,
                       min(255, max(0, value)))
+
+    def gf_learning(self, gf_index: int) -> int:
+        """Kernel id of the ability the GF is learning (0 = none)."""
+        return self.read_u8(GF_RECORD_BASE + gf_index * GF_RECORD_STRIDE + GF_LEARNING_OFFSET)
+
+    def set_gf_learning(self, gf_index: int, ability_id: int) -> None:
+        self.write_u8(GF_RECORD_BASE + gf_index * GF_RECORD_STRIDE + GF_LEARNING_OFFSET,
+                      ability_id)
 
     def oneshot_enemies(self, hp_left: int = 1) -> int:
         """Drop every living enemy to hp_left HP so the next hit that lands

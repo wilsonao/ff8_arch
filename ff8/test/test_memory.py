@@ -1,9 +1,11 @@
 """add_magic stocking order and junction-lock clearing against a fake process
 (no AP framework needed).
 
-add_magic covers the two placement rules: top up an existing stack anywhere in
-the permanent roster before opening a new one, and never touch the temporary
-Seifer/Edea records (6-7) until Squall..Selphie are completely full.
+add_magic covers the placement rules: top up an existing stack anywhere in
+the permanent roster before opening a new one, open it on a character who
+doesn't hold the spell yet (a second stack on one character is the last
+resort), and never touch the temporary Seifer/Edea records (6-7) until
+Squall..Selphie are completely full.
 clear_char_junctions covers the block bounds: everything junction goes to
 zero, everything else (magic stock, costume byte, compatibility) stays.
 """
@@ -145,6 +147,39 @@ class TestAddMagic(unittest.TestCase):
         self.set_slot(3, 7, 0, 0)
         self.assertFalse(self.ff8.add_magic(SPELL, 150))
         self.assertEqual(self.get_slot(3, 7), (SPELL, 100))
+
+    def stacks(self, char: int, sid: int) -> int:
+        return sum(1 for slot in range(CHAR_MAGIC_SLOTS)
+                   if self.get_slot(char, slot)[0] == sid)
+
+    def test_big_grant_spills_onto_the_next_character(self):
+        """160 used to land as Squall 100 + Squall 60. The game reads only a
+        character's first stack, so that Squall counted as full at every
+        draw point of the spell (Discord 2026-10-26)."""
+        self.assertTrue(self.ff8.add_magic(SPELL, 160))
+        self.assertEqual(self.get_slot(0, 0), (SPELL, 100))
+        self.assertEqual(self.stacks(0, SPELL), 1)
+        self.assertEqual(self.get_slot(1, 0), (SPELL, 60))
+
+    def test_full_stack_sends_new_stock_to_someone_without_it(self):
+        self.set_slot(0, 4, SPELL, 100)
+        self.assertTrue(self.ff8.add_magic(SPELL, 50))
+        self.assertEqual(self.stacks(0, SPELL), 1)
+        self.assertEqual(self.char_stock(1, SPELL), 50)
+
+    def test_second_stack_only_when_every_character_holds_it(self):
+        """Last resort, ahead of the temporary records: nothing is dropped."""
+        for char in range(CHAR_PERMANENT):
+            self.set_slot(char, 0, SPELL, 100)
+        self.assertTrue(self.ff8.add_magic(SPELL, 30))
+        self.assertEqual(self.get_slot(0, 1), (SPELL, 30))
+        self.assertEqual(self.char_stock(6, SPELL), 0)
+
+    def test_character_with_full_slots_is_skipped(self):
+        self.fill_char(0)
+        self.assertTrue(self.ff8.add_magic(SPELL, 120))
+        self.assertEqual(self.get_slot(1, 0), (SPELL, 100))
+        self.assertEqual(self.get_slot(2, 0), (SPELL, 20))
 
     def test_remove_magic_clears_emptied_stack(self):
         self.set_slot(0, 0, SPELL, 30)

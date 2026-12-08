@@ -39,6 +39,7 @@ class FakeCtx:
         self.slot_data = {"magic_mode": 1 if checks_only else 0,
                           "refined_magic": 1 if refined else 0}
         self.save_frozen = None
+        self.items_received = []
         self.magic_expected = None
         self.magic_last_moment = 0
         self.refine_menu_seen = False
