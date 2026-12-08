@@ -309,8 +309,8 @@
   ],
   "world_slot": null,
   "place": "Lunatic Pandora (Adel's chamber)",
-  "confidence": "medium",
-  "note": "moment 3860 has no literal writer; BATTLE 796 (Adel+Rinoa) is in ebadele3 (Adel's chamber), 3850/3855 in ebcont2/ebcont1"
+  "confidence": "high",
+  "note": "BATTLE 796 (Adel+Rinoa) in ebadele3 (Adel's chamber); the kill is the trigger, moment 4005 (ffhill1) the catch-up"
  },
  "Ultimecia's Castle Entered": {
   "kind": "field",
@@ -592,24 +592,22 @@
  "Ragnarok: Red Propagator (Cargo Bay)": {
   "kind": "field",
   "fields": [
-   "rgroad2",
+   "rgroad2"
+  ],
+  "world_slot": null,
+  "place": "Ragnarok- Aisle",
+  "confidence": "high",
+  "note": "BATTLE 85 in rgroad2 'Ragnarok- Aisle' (the client tells the two red fights apart by screen)"
+ },
+ "Ragnarok: Red Propagator (Cargo Bay Door)": {
+  "kind": "field",
+  "fields": [
    "rgroad3"
   ],
   "world_slot": null,
   "place": "Ragnarok- Aisle",
   "confidence": "high",
-  "note": "BATTLE 85 in rgroad2/rgroad3 'Ragnarok- Aisle' (cargo bay aisle)"
- },
- "Ragnarok: Red Propagator (Cargo Bay Door)": {
-  "kind": "field",
-  "fields": [
-   "rgroad3",
-   "rgroad2"
-  ],
-  "world_slot": null,
-  "place": "Ragnarok- Aisle",
-  "confidence": "medium",
-  "note": "encounter 86 is never a literal BATTLE arg; 85 is called from rgroad2/rgroad3 with non-literal preceding pushes, so 86 is chosen by variable in the same aisle screens"
+  "note": "BATTLE 85 in rgroad3 'Ragnarok- Aisle'; encounter 86 is never used by the game"
  },
  "Ragnarok: Purple Propagator": {
   "kind": "field",
@@ -624,13 +622,12 @@
  "Ragnarok: Green Propagator": {
   "kind": "field",
   "fields": [
-   "rgroad1",
    "rghang2"
   ],
   "world_slot": null,
   "place": "Ragnarok- Aisle",
   "confidence": "high",
-  "note": "BATTLE 815 in rgroad1 'Ragnarok- Aisle' and rghang2 'Ragnarok- Hangar'"
+  "note": "BATTLE 815 in rghang2 'Ragnarok- Hangar' (the client tells the two green fights apart by screen)"
  },
  "Ragnarok: Yellow Propagator": {
   "kind": "field",
@@ -655,13 +652,12 @@
  "Ragnarok: Green Propagator (Cargo)": {
   "kind": "field",
   "fields": [
-   "rghang2",
    "rgroad1"
   ],
   "world_slot": null,
   "place": "Ragnarok- Hangar",
-  "confidence": "medium",
-  "note": "encounter 818 never appears as a literal; 815 is called in both rghang2 and rgroad1 (one via non-literal pushes), so the cargo variant is the other of those two screens"
+  "confidence": "high",
+  "note": "BATTLE 815 in rgroad1 'Ragnarok- Aisle'; encounter 818 is never used by the game"
  },
  "Ragnarok: Yellow Propagator (Cargo)": {
   "kind": "field",
@@ -4285,6 +4281,16 @@
   "confidence": "high",
   "note": "DRAWPOINT opcode slot 91 in sselone1 (ff8/fields.py DRAW_POINT_FIELDS, verified against the JSM scan)"
  },
+ "Draw Point: Ultimecia Castle Wilderness (Triple)": {
+  "kind": "field",
+  "fields": [
+   "ffseed1"
+  ],
+  "world_slot": null,
+  "place": "Wilderness (beach below Ultimecia Castle)",
+  "confidence": "high",
+  "note": "DRAWPOINT opcode slot 99 in ffseed1 (ff8/fields.py DRAW_POINT_FIELDS, verified against the JSM scan); exe table byte 0x22 = Triple, no refill"
+ },
  "Draw Point: Ultimecia Castle (Flare)": {
   "kind": "field",
   "fields": [
@@ -4344,16 +4350,6 @@
   "place": "Ultimecia Castle- Clock Tower",
   "confidence": "high",
   "note": "DRAWPOINT opcode slot 107 in feclock4 (ff8/fields.py DRAW_POINT_FIELDS, verified against the JSM scan)"
- },
- "Draw Point: Ultimecia Castle Master Room (Life)": {
-  "kind": "field",
-  "fields": [
-   "feroad2"
-  ],
-  "world_slot": null,
-  "place": "Ultimecia Castle Master Room (from location name; no SETPLACE in field)",
-  "confidence": "high",
-  "note": "DRAWPOINT opcode slot 108 in feroad2 (ff8/fields.py DRAW_POINT_FIELDS, verified against the JSM scan)"
  },
  "Draw Point: Ultimecia Castle Wine Cellar (Aura)": {
   "kind": "field",

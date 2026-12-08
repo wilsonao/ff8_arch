@@ -124,13 +124,15 @@ option in full detail. Every option, with what it actually does:
   see **Starter Magic**), and every spell but Apocalypse has a Stock item, Scan
   included. Your junction strength is decided by the multiworld, not the draw
   grind. `/ff8magic` in the client shows your stock vs. caps.
-- **Magic Abundance** (25–300 %, default 150, checks-only magic mode only) —
+- **Magic Abundance** (25–300 %, default 75, checks-only magic mode only) —
   how much magic the multiworld sends over a whole game, as a share of what
-  your party can hold: six characters × 32 spells × 100 = 19,200. At 150 that
-  is about 28,800 spells spread over roughly 230 items in a default seed, so
-  each item carries around 60–200 (every copy is rolled, give or take half),
-  enough to junction everyone and still cast. Shorter goals send less (the
-  Edea goal about a third), and no single item carries more than 255.
+  your party can hold: six characters × 32 spells × 100 = 19,200. At 75 that
+  is about 14,400 spells spread over roughly 220 items in a default seed, so
+  each item carries around 35–100 (every copy is rolled, give or take half),
+  enough to junction a party of three well and still cast. No single item
+  carries more than 100 (one full stack), so from about 125 upward nearly
+  every item is already full and a higher number changes little. Shorter
+  goals have fewer magic items and so send less.
 - **Keep Refined Magic** (default off, checks-only magic mode only) — magic
   refined from items (the GF …Mag-RF abilities) is yours to keep: a refine
   permanently raises that spell's cap by the amount refined, so the stock
@@ -149,7 +151,10 @@ option in full detail. Every option, with what it actually does:
   Fire, Blizzard, Thunder, Cure, and Life families become progressive items:
   each copy you receive unlocks the next stage (Fire → Fira → Firaga), so
   elemental and healing power ramps with the multiworld instead of arriving
-  fully formed. The base-tier spells only exist through these chains.
+  fully formed. A copy is the only way up a chain. The families' own Stock
+  items ("Fira Stock", "Full-life Stock") are in the pool too and refill
+  what you have unlocked: one arrives as the strongest spell of its family
+  you have reached so far, never above the spell in its name.
 - **Tiered Magic** (default on) — paces your magic by multiworld progression.
   Your magic items still scatter across everyone's worlds, but after
   generation they are re-sorted among the spots they landed on so weak spells
@@ -208,7 +213,9 @@ option in full detail. Every option, with what it actually does:
   of any town, and it appears beside you. Once you own it you keep it for the
   rest of the game — it re-appears beside you after every field visit and
   every battle, and only the story's own scripted stretches (the space trip,
-  the Lunatic Pandora attack through the Disc 4 opening) are left alone. Logic
+  the Lunatic Pandora attack through the Disc 4 opening) are left alone. The
+  ship is held back until the party leaves Balamb Garden for the Timber
+  mission, and logic does not count on it before Timber. Logic
   knows: the world-map draw points of Centra, Trabia, Esthar, and the islands
   sit in three "travel hub" regions that open with the ship *or* the story
   beat that normally grants it, so an early Ragnarok can put Disc 3 islands

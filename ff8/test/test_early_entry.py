@@ -7,7 +7,8 @@ import unittest
 
 from . import ALL_TOGGLES_ON, FF8TestBase
 from ..locations import LOCATION_DATA_BY_NAME
-from ..regions import (EARLY_ENTRY_AREAS, EARLY_REGIONS, RAGNAROK_ITEM,
+from ..regions import (EARLY_ENTRY_AREAS, EARLY_REGIONS, RAGNAROK_ITEM, REGION_CHAIN,
+                       SHIP_EARLIEST_BEAT,
                        STORY_KEY_AREAS, early_area_gated, early_region_name,
                        logic_region)
 
@@ -72,8 +73,13 @@ class TestEarlyWithShip(FF8TestBase):
     def test_early_region_entrances(self):
         for region_name, (first_beat, _v) in EARLY_REGIONS.items():
             region = self.multiworld.get_region(region_name, self.player)
+            # the ship edge starts where a ship can first be flown, and only
+            # for doors the story opens later than that
+            want = {first_beat}
+            if REGION_CHAIN.index(first_beat) > REGION_CHAIN.index(SHIP_EARLIEST_BEAT):
+                want.add(SHIP_EARLIEST_BEAT)
             self.assertEqual(sorted(e.parent_region.name for e in region.entrances),
-                             sorted(["Menu", first_beat]), region_name)
+                             sorted(want), region_name)
 
     def test_slot_data_flags_early_areas(self):
         table = self.world.fill_slot_data()["story_key_areas"]

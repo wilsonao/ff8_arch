@@ -183,14 +183,17 @@ matches it.
   **Starter Magic**), and every spell but Apocalypse has a Stock item, Scan
   included. `/ff8magic` in the client shows stock against caps.
 
-**Magic Abundance** (`magic_abundance`: 25–300 %, default 150)
+**Magic Abundance** (`magic_abundance`: 25–300 %, default 75)
 
 Checks-only magic only. How much magic the multiworld sends over a whole
 game, as a share of what your party can hold (six characters × 32 spells ×
-100 = 19,200). At 150 that is about 28,800 spells over roughly 230 items in
-a default seed: around 60 to 200 per item, every copy rolled, enough to
-junction everyone and still cast. Shorter goals send less (the Edea goal
-about a third), and no single item carries more than 255.
+100 = 19,200). At 75 that is about 14,400 spells over roughly 220 items in
+a default seed: around 35 to 100 per item, every copy rolled, enough to
+junction a party of three well and still cast. No single item carries more
+than 100, which is one full stack, so from about 125 upward nearly every
+item is already a full stack and a higher number changes little. Shorter
+goals have fewer magic items and so send less. Up to v0.10.0 the default was
+150 with as many as 255 per item, more than a party could hold.
 
 **Keep Refined Magic** (`refined_magic`, default off)
 
@@ -216,8 +219,17 @@ never precollects any.
 **Progressive Magic** (`progressive_magic`, default on)
 
 Checks-only magic only. The Fire, Blizzard, Thunder, Cure and Life families
-become progressive items: each copy received unlocks the next stage (Fire →
-Fira → Firaga). The base-tier spells only exist through these chains.
+become progressive items: each copy received unlocks the next stage and
+stocks it (Fire → Fira → Firaga; Progressive Life is Life, then Full-life).
+A copy is the only way to reach a stronger spell of its family.
+
+The pool also carries the families' own Stock items ("Fira Stock",
+"Full-life Stock"). They refill a family; they never skip its chain. A
+family Stock arrives as the strongest spell of that family you have unlocked
+so far, and never as more than the spell in its name: a "Firaga Stock"
+received at stage 1 gives Fire, and the client log says so. Before v0.11
+these Stocks were left out of the pool when Progressive Magic was on, so a
+family could only ever be refilled by drawing.
 
 **Tiered Magic** (`tiered_magic`, default on)
 
@@ -252,6 +264,13 @@ battle, or walk out of any town, and it appears beside you. Once you own it
 you keep it for the rest of the game; it re-appears after every field visit
 and battle. Only the story's own scripted stretches (the space trip, the
 Lunatic Pandora attack through the Disc 4 opening) are left alone.
+
+The ship is held back while Squall is still a cadet. It first appears when
+the party leaves Balamb Garden for the Timber mission, and logic does not
+count on it before Timber. Up to v0.10.0 it could arrive right after the
+Fire Cavern, where boarding it left the party invisible on the world map and
+unable to leave the Garden afterwards ("You can't go out in these
+conditions").
 
 How it works: the world map only spawns the ship once the story moment
 clears a threshold, so the client briefly fakes that moment around a battle
@@ -586,6 +605,16 @@ empties the other. The Cure in Laguna's second dream is Timber City Square's
 Cure, and the Cure at Galbadia Garden's gate is the one at Balamb Garden's
 front gate. Whichever you draw first sends the check.
 
+**Everyone is greyed out at "Who will draw?"** The game greys out a party
+member who doesn't have the Draw command, who already holds 100 of the
+point's spell, or whose 32 magic slots are all taken by other spells. The
+renamed prompt hides that spell; the location name still shows it ("Draw
+Point: Galbadia Garden Hall (Haste)"). Clients newer than v0.10.0 let anyone
+with Draw take the check anyway: they stock 0 copies, the point empties and
+the check sends. On v0.10.0, give Draw to someone with room for that spell.
+In Laguna's dreams, Laguna, Kiros and Ward use the magic and commands of the
+party members they stand in for (Laguna is Squall).
+
 **Items are not arriving.** The client only touches the game on a field
 screen, never in a menu, a battle, or the world map. Walk out of the menu
 and pending items land within a second. If the client says the save is
@@ -596,6 +625,27 @@ set by the magic items you have received; anything above it is removed
 within a second. Draw whatever you like for the draw-point and First Draw
 checks; the stock evaporates, the checks stay. `/ff8magic` shows stock
 against caps. Switch `magic_mode` to `vanilla` if that is not for you.
+
+Magic the multiworld sent is never taken back: a spell's cap is at least
+everything delivered to the save you have loaded. v0.10.0 could get that
+wrong after loading a save ("repossessed 6 Thunder (stock 6 > cap 0)");
+later clients cannot.
+
+**I have two stacks of the same spell, or more than 100 of it.** A stack
+holds 100. When an item arrives the client first tops up the stacks your
+characters already hold, then opens the spell on someone who does not hold
+it yet, and only when everyone holds a full stack does it start a second
+stack of the same spell. The game
+itself never makes second stacks, so two of its menus mishandle them: you
+cannot hand an overflow stack back to a character who already has 100, and
+**Magic → Rearrange → Auto deletes the second stack**. The same Auto sort
+also drops the spells the base game never lets you stock (Percent,
+Catastrophe, Wall, The End, Full-Cure, Rapture). Sort by hand if you hold
+either.
+
+**A "Firaga Stock" gave me Fire.** Progressive Magic. A family's Stock tops
+up the strongest spell of that family you have unlocked; see **Progressive
+Magic** above.
 
 **An ability I just learned disappeared.** GF Ability Locks. The learn still
 sent its check; the ability comes back for good, by itself, when its "GF:
@@ -613,10 +663,29 @@ an item named like the ability. One random one starts unlocked.
 `Locked: Key: <area>` and the door opens the moment the key arrives. A town
 the story is about to walk you into always opens on its own.
 
+**Balamb locked itself again after I liberated it.** Story Keys in `areas`
+mode. While the story needs you in a place, its door is open without the key
+(Balamb during the Dollet exam, the Timber mission and the liberation); once
+that stretch of story is over, the door goes back to needing `Key: Balamb`,
+which in `areas` mode sits somewhere in the multiworld like any other key.
+The Queen of Cards and anything else in town wait for it. `story` mode
+starts you with the Balamb and Fire Cavern keys. A chocobo forest works the
+same way with its own key.
+
+**The client printed a wall of "the entrance script does not match" lines.**
+v0.10.0 read the world map's doors while the game was still loading them and
+reported every door at once. The doors were fine. Later clients wait a few
+seconds and report a door only if it stays wrong.
+
 **I warped to Esthar on Disc 1 and it is empty.** Warps and the Ragnarok move
 you, not the story. A town the story has not reached stays as vanilla, which
 for Esthar is an empty map. The exceptions surveyed safe to enter early are
 Winhill, Shumi Village and the Centra Ruins.
+
+**I have the Ragnarok item but no ship.** Before the Timber mission the ship
+is held back (see **Vehicle Unlocks**); the client says so when the item
+arrives. From then on, win or flee one battle on the world map, or walk out
+of a town, and it appears beside you.
 
 **Why no in-game boosters like Remastered?** The client has its own: Battle
 Assist. `/ff8assist oneshot` leaves every enemy in a wild fight at 1 HP so
@@ -627,13 +696,16 @@ all four. None of it changes your options, logic or save.
 **Do limit breaks count when learned or when used?** When learned. Opening
 the Combat King or feeding Angelo the Pet Pals is enough.
 
-**"First Draw: <spell>" did not fire for a spell the multiworld sent me.**
-By design. First Draw fires the first time the game itself hands you the
-spell: a draw point (field or world map), an enemy draw, or a refine. A
-spell sent by the multiworld does not count, but drawing or refining it
-afterwards does. Before v0.9.1 only an enemy draw could count once the
-multiworld had sent the spell; on an older client, `/ff8check First Draw:
-<spell>` sends it by hand.
+**"First Draw: <spell>" or "Magic Collection" did not fire for a spell the
+multiworld sent me.** By design. Both count the first time the game itself
+hands you a spell: a draw point (field or world map), an enemy draw (Stock
+or Cast), or a refine. A spell sent by the multiworld does not count, but
+drawing or refining it afterwards does. Up to v0.10.0 the game's own battle
+bookkeeping kept marking multiworld spells as drawn behind the client's
+back, so these checks could sit in the **Unsent checks** list without
+sending, and Draw → Cast never counted for such a spell. Later clients
+switch that bookkeeping off while attached. On an older client,
+`/ff8check First Draw: <spell>` sends one by hand.
 
 **"First Draw: <spell>" fired when an enemy cast it at me.** It did on
 v0.9.x and earlier: the game marks a spell as seen whenever anyone casts it
@@ -664,9 +736,27 @@ early.
 magazine.** Vanilla behaviour: the game hands that issue over silently the
 first time you arrive.
 
+**I beat Odin and he did not join.** Odin, Phoenix and Gilgamesh are items
+like every other GF. Beating Odin in the Centra Ruins sends that location's
+item; Odin himself joins when "GF Odin" reaches you. Up to v0.10.0 the
+game's own Odin stayed with you as well, so some players had him twice.
+
 **Both Odin and Gilgamesh showed up.** Two independent items. In vanilla
 Gilgamesh replaces Odin at the Seifer fight in Lunatic Pandora; here you
-keep both until that fight, after which the game's own swap applies.
+keep both until that fight, after which the game's own swap applies: Odin
+is cut down and Gilgamesh stays.
+
+**How do I get "Phoenix Summoned" and "Gilgamesh Arrives"?** Phoenix: use a
+Phoenix Pinion in a battle. Gilgamesh: win the Seifer fight in Lunatic
+Pandora after sending "Centra Ruins: Odin Defeated". Both work whether or
+not the multiworld already sent you that GF; on v0.10.0 and earlier they
+could not fire once it had.
+
+**The Jumbo Cactuar is not on Cactuar Island.** The game hides him from a
+party that already owns GF Cactuar. If the multiworld sent you the GF before
+you beat him, the client sets the GF aside while you stand on the island and
+hands him back when you leave. If the giant has not surfaced yet, win or
+flee one battle on the island. The Tonberry King has no such rule.
 
 **A Card Club member did not count.** Jack through Heart count when the game
 marks them beaten. Dr. Kadowaki, the King (Quistis) and Joker count when you
@@ -687,6 +777,22 @@ working as intended. Fight a few battles.
 Pandora and Adel) the towns, the Gardens and the shops are gone. Only
 Ultimecia's Castle and a few wild areas remain. Collect what you want first.
 The castle's own checks stay available.
+
+**A Propagator did not send its check.** A bug up to v0.10.0: two of the
+eight (the green one by the lift and the red one in the hallway) could never
+send, because the game reuses one battle for both of each colour. Later
+clients tell them apart by the room. The fix is in the client, so it works
+on seeds already running, and leaving the ship sends any that were missed.
+
+**"Adel Defeated" arrived before the fight.** Also fixed after v0.10.0. It
+now sends on the win.
+
+**"Draw Point: Ultimecia Castle Master Room (Life)" does not exist.**
+Correct: the game has that draw point only on a screen the party can never
+walk onto. Newer seeds do not have the check. On an older seed a newer
+client sends it for you once you are inside the castle, so whatever was
+placed there is not lost. The Triple draw point outside the castle, among
+the fallen White SeeDs, is a check in its place.
 
 **A boss kill did not send.** Boss kills and the two key-item handouts
 (Cid's Magical Lamp, the Solomon Ring at Tears Point) are the only events
@@ -728,6 +834,23 @@ playing from where you are, `/ff8keepstory`. v0.9.0 also raised this by
 mistake during Laguna's first dream on the Timber train. Later versions do
 not, and they lift a hold v0.9.0 left behind; on v0.9.0 itself,
 `/ff8keepstory` clears it.
+
+**The client said "Another save was loaded" during a tutorial.** The
+game's tutorials borrow the save data in memory for a moment, and clients up
+to v0.10.0 could take that for a load. Nothing was lost; later clients wait
+to see whether the same save comes back.
+
+**Which version was my seed generated with?** Seeds from v0.11 on carry
+their version, and the client prints it on connect ("Seed generated with FF8
+apworld v…; this client is v…") with a warning when the two differ by more
+than a patch release, because checks added or changed in between may not
+line up. A seed with no version is from v0.10.0 or earlier. Each release is
+tested against seeds from the release before it; further back, expect
+oddities and not breakage.
+
+**Chocobo World.** Boko's progress is kept in its own file in the game's
+folder under Documents, apart from your save slots, and carries over between
+New Games. Delete that file for a fresh Boko. The client never touches it.
 
 **Steam Cloud?** Fine. The client never writes save files, only the running
 game's memory.

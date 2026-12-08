@@ -179,6 +179,9 @@ class LoadCtx(JumpCtx):
         super().__init__()
         self.load_clock = None
         self.load_suspect = None
+        self.load_sig = None
+        self.load_suspect_sig = None
+        self.load_settle = 0
         for name in ("prev_gf_flags", "magic_expected", "magic_prev_items",
                      "magic_prev_by_char", "magic_prev_totals", "draw_states_prev",
                      "magic_prev_dream", "gf_ap_prev", "prev_tt_wins",
@@ -208,7 +211,9 @@ class TestSaveLoadDetection(unittest.TestCase):
         ctx.at(7001, 100.5)
         self.assertEqual(ctx.prev_warp_crystal, "kept")       # same save
         with self.assertLogs("Client", level="INFO"):
-            ctx.at(9500, 130.0)                               # another save
+            ctx.at(9500, 130.0)                               # another save:
+            self.assertEqual(ctx.prev_warp_crystal, "kept")   # a suspicion first,
+            ctx.at(9501, 130.5)                               # settled a tick later
         for name in ("prev_gf_flags", "magic_expected", "gf_ap_prev",
                      "magic_prev_totals", "draw_states_prev", "magic_prev_dream",
                      "prev_warp_crystal", "pending_warp", "story_prev_moment"):
@@ -221,6 +226,7 @@ class TestSaveLoadDetection(unittest.TestCase):
         ctx.at(9504, 10.5)                                    # FFNx 8x
         self.assertEqual(ctx.prev_gf_flags, "kept")
         ctx.at(7000, 40.0)                                    # an older save
+        ctx.at(7001, 40.5)
         self.assertIsNone(ctx.prev_gf_flags)
 
     def test_a_long_pause_is_not_a_load(self):
@@ -255,6 +261,7 @@ class TestSaveLoadDetection(unittest.TestCase):
             self.assertEqual(ctx.prev_gf_flags, "kept", flag)  # not judged yet
             with self.assertLogs("Client", level="INFO"):
                 ctx.at(902, 104.0)                            # the field of the other save
+                ctx.at(903, 104.5)
             self.assertIsNone(ctx.prev_gf_flags, flag)
             self.assertIsNone(ctx.load_suspect, flag)
 

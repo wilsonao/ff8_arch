@@ -81,7 +81,9 @@ class TestEarlyDoors(unittest.TestCase):
         ctx = early_ctx()
         off = STORY_KEY_AREAS["Winhill"].unlock[0][0]
         ctx.ff8.write_u16(ENTRANCE_SCRIPT + off, 1234)
+        from ..client import DOOR_MISMATCH_TICKS
         with self.assertLogs("Client", level="WARNING"):
-            enforce_story_keys(ctx)
+            for _ in range(DOOR_MISMATCH_TICKS):     # reported once it has stayed wrong
+                enforce_story_keys(ctx)
         self.assertEqual(ctx.gate("Winhill"), 1234)
         self.assertEqual(ctx.word("Winhill"), 393)   # the whole door is skipped

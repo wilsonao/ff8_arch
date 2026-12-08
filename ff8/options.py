@@ -80,12 +80,13 @@ class MagicAbundance(Range):
     """Checks-only magic: how much magic the multiworld sends over a whole
     game, as a percentage of what your party can hold (six characters x 32
     spells x 100 = 19,200). Every magic item carries a share, give or take
-    half. 150 leaves room to cast as well as junction. Shorter goals send
-    proportionally less."""
+    half, and never more than 100 of its spell (so values past about 125
+    change little). 75 fills the junctions that matter by the late game with
+    a little left to cast. Shorter goals send proportionally less."""
     display_name = "Magic Abundance"
     range_start = 25
     range_end = 300
-    default = 150
+    default = 75
 
 
 class RefinedMagic(Toggle):
@@ -152,8 +153,8 @@ class CommandLocks(DefaultOnToggle):
 
 class VehicleUnlocks(Toggle):
     """Experimental. Adds the Ragnarok as an item. Once received, the ship
-    appears beside you on the world map after any battle or field exit, at
-    any point in the story. Logic opens the world-map draw points and the
+    appears beside you on the world map after any battle or field exit, from
+    the Timber mission on (it is held back while you are still a cadet). Logic opens the world-map draw points and the
     never-gated areas (Tomb, Centra Ruins, chocobo forests) with it."""
     display_name = "Vehicle Unlocks (Experimental)"
 

@@ -245,14 +245,15 @@ class TestMagicEconomy(FF8TestBase):
         self.assertTrue(names & {d.name for d in STOCK_TABLE})
         self.assertFalse(any(n.endswith((" x5", " x10", " x15", " x20", " x3"))
                              for n in names), sorted(names))
-        # progressive magic (on by default) owns the Fire/Cure families
-        self.assertNotIn("Fira Stock", names)
+        # progressive magic (on by default) no longer drops the families'
+        # own stocks: they top the chain up (round 7)
+        self.assertTrue(names & {"Fire Stock", "Fira Stock", "Firaga Stock"})
         self.assertIsNotNone(world)
 
     def test_the_rolls_add_up_to_the_abundance(self):
         world = self.filled()
         rolls = world.magic_quantities()
-        target = 1.5 * MAGIC_PARTY_CAPACITY
+        target = 0.75 * MAGIC_PARTY_CAPACITY
         self.assertAlmostEqual(sum(rolls.values()), target, delta=3 * len(rolls))
         names = {d.name for d in STOCK_TABLE} | {d.name for d in PROGRESSIVE_TABLE}
         for key, qty in rolls.items():
@@ -260,19 +261,19 @@ class TestMagicEconomy(FF8TestBase):
             loc = self.multiworld.get_location(
                 self.multiworld.worlds[player].location_id_to_name[address], player)
             self.assertIn(loc.item.name, names)
-            self.assertTrue(5 <= qty <= 255, qty)
+            self.assertTrue(5 <= qty <= MAGIC_QTY_MAX == 100, qty)
         self.assertGreater(max(rolls.values()) - min(rolls.values()), 40)
         self.assertEqual(world.fill_slot_data()["magic_quantities"], rolls)
 
     def test_abundance_and_goal_scale_the_total(self):
-        half = sum(self.filled(magic_abundance=75).magic_quantities().values())
-        self.assertAlmostEqual(half, 0.75 * MAGIC_PARTY_CAPACITY, delta=0.05 * half)
+        half = sum(self.filled(magic_abundance=40).magic_quantities().values())
+        self.assertAlmostEqual(half, 0.40 * MAGIC_PARTY_CAPACITY, delta=0.05 * half)
         # Disc 1 is 6 of 18 chapters; its few magic slots hit the per-copy
         # cap, so it lands below its share, never above
         edea = self.filled(goal="edea").magic_quantities()
-        share = 1.5 * MAGIC_PARTY_CAPACITY * (REGION_CHAIN.index("Galbadia") + 1) / len(REGION_CHAIN)
+        share = 0.75 * MAGIC_PARTY_CAPACITY * (REGION_CHAIN.index("Galbadia") + 1) / len(REGION_CHAIN)
         self.assertLessEqual(sum(edea.values()), share + 3 * len(edea))
-        self.assertGreater(sum(edea.values()), 0.6 * share)
+        self.assertGreater(sum(edea.values()), 0.5 * share)
         self.assertLessEqual(max(edea.values()), MAGIC_QTY_MAX)
 
     def test_vanilla_magic_rolls_nothing(self):
